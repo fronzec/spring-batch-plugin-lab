@@ -35,6 +35,8 @@ jobs:
         with:
           java-version: "21"
           distribution: "temurin"
+          # Skip the runner tool-cache JDK when a newer 21.x patch exists (#124).
+          check-latest: true
           cache: maven
       - name: Configure GitHub Packages authentication
         run: |
@@ -115,6 +117,8 @@ jobs:
         with:
           java-version: "21"
           distribution: "temurin"
+          # Skip the runner tool-cache JDK when a newer 21.x patch exists (#124).
+          check-latest: true
       # No Maven build runs here — the JARs come prebuilt from the `build` job,
       # so neither GitHub Packages auth nor a Maven cache is needed; just a JDK
       # to run `java -jar`.
