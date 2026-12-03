@@ -1,5 +1,5 @@
 # Stage 1: Build fat JAR with Maven
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-21 AS build
 # GitHub username for the GitHub Packages 'github' server (overridden in CI).
 ARG GITHUB_ACTOR=x-access-token
 WORKDIR /build
@@ -22,7 +22,8 @@ RUN --mount=type=secret,id=gh_token \
     status=$?; rm -f /tmp/settings.xml; exit $status
 
 # Stage 2: Minimal JRE runtime
-FROM eclipse-temurin:21-jre-alpine
+# Pinned: 21.0.13.1+2 is the first Temurin 21 build with the CVE-2026-114938 fix (#124).
+FROM eclipse-temurin:21.0.13.1_2-jre-alpine
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 # Install wget for HEALTHCHECK (alpine JRE image does not include it)
 RUN apk add --no-cache wget
@@ -36,6 +37,4 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -qO- http://localhost:8080/api/batch-service/jobs/plugins || exit 1
 USER appuser
 EXPOSE 8080
-# -XX:-UseBASE64Intrinsics is an interim mitigation for CVE-2026-114938 (Java4Shell, #124).
-# Remove it once the runtime image ships Temurin 21.0.13.1+2 or later.
-ENTRYPOINT ["java", "-Xmx512m", "-XX:MaxMetaspaceSize=256m", "-XX:-UseBASE64Intrinsics", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Xmx512m", "-XX:MaxMetaspaceSize=256m", "-jar", "app.jar"]
