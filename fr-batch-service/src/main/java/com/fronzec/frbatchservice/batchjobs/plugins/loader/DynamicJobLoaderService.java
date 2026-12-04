@@ -382,6 +382,17 @@ public class DynamicJobLoaderService {
 
   /** Performs the actual unload while the caller owns the per-definition lifecycle lock. */
   private LoadResult doUnloadJob(Long definitionId, boolean force) {
+    return doUnloadJob(definitionId, force, () -> {});
+  }
+
+  /**
+   * Performs the actual unload while the caller owns the per-definition lifecycle lock.
+   *
+   * @param onUnregistered runs right after the plugin is unregistered, before its classloader is
+   *     closed and its {@code UNLOADED} status is saved, so a caller can tell a failure that left
+   *     the plugin unregistered from one that changed nothing
+   */
+  private LoadResult doUnloadJob(Long definitionId, boolean force, Runnable onUnregistered) {
     long unloadStartNanos = System.nanoTime();
 
     JobDefinitionEntity entity =
@@ -422,6 +433,7 @@ public class DynamicJobLoaderService {
 
     // Unregister from the plugin registry and JobRegistry
     pluginRegistryService.unregisterDynamicPlugin(entity.getJobName());
+    onUnregistered.run();
 
     // Close and remove classloader
     DynamicJobClassLoader classLoader = classLoaders.remove(definitionId);
@@ -625,8 +637,10 @@ public class DynamicJobLoaderService {
    * effort), emits a {@code JAR_REPLACED} failure audit, and propagates the original exception.
    * A failure before the unload (an invalid JAR or running executions) changes nothing: the
    * definition, its current JAR, and the plugin stay as they were, loaded if they were loaded.
-   * Only a failure after the unload (the database update) leaves the plugin unloaded; the
-   * definition still keeps its current JAR and metadata.
+   * A failure during the unload after the plugin was unregistered (closing its classloader or
+   * saving the {@code UNLOADED} status) leaves the plugin unregistered and not runnable on this
+   * instance, and the failure audit says so. A failure after the unload (the database update)
+   * leaves the plugin unloaded. In both cases the definition keeps its current JAR and metadata.
    *
    * @param definitionId the database ID of the job definition whose JAR is replaced
    * @param file the replacement JAR
@@ -665,13 +679,14 @@ public class DynamicJobLoaderService {
     String previousJarPath = entity.getJarFilePath();
     String previousVersion = entity.getVersion();
 
+    boolean[] unregistered = {false};
     boolean unloaded = false;
     StoredJar storedJar = null;
     JobDefinitionEntity updated;
     try {
       // Validate and store first so a rejected JAR never unloads a working plugin.
       storedJar = jarUploadService.storeReplacementJar(file, jobName, version, mainClassName);
-      doUnloadJob(definitionId, false);
+      doUnloadJob(definitionId, false, () -> unregistered[0] = true);
       unloaded = true;
       StoredJar newJar = storedJar;
       updated =
@@ -681,8 +696,16 @@ public class DynamicJobLoaderService {
       String outcome;
       String newJarOutcome =
           storedJar == null ? "no new JAR was stored" : discardStoredJar(storedJar.path(), e);
-      if (!unloaded) {
+      if (!unregistered[0]) {
         outcome = "Nothing was changed; " + newJarOutcome + ".";
+      } else if (!unloaded) {
+        outcome =
+            "The plugin was unregistered and is no longer runnable on this instance, but its load"
+                + " status could not be saved as UNLOADED; the definition and its current JAR "
+                + previousJarPath
+                + " were kept; "
+                + newJarOutcome
+                + ".";
       } else {
         outcome =
             "The plugin was unloaded and stays unloaded; the definition and its current JAR "
