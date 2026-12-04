@@ -46,6 +46,7 @@ import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.context.ApplicationContext;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -1074,7 +1075,14 @@ class DynamicJobLoaderServiceTest {
     JarUploadService.StoredJar newJar = storedReplacement("replace-db-failure-job");
     DataIntegrityViolationException failure = new DataIntegrityViolationException("db down");
 
-    when(jobDefinitionRepository.findById(64L)).thenReturn(Optional.of(entity));
+    // The last read is the re-read after the failure: the rolled-back row keeps the current JAR.
+    when(jobDefinitionRepository.findById(64L))
+        .thenReturn(
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(createEntity(64L, "replace-db-failure-job", true, LoadResult.UNLOADED)));
     when(jobRepository.findRunningJobExecutions("replace-db-failure-job"))
         .thenReturn(Collections.emptySet());
     when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
@@ -1100,7 +1108,130 @@ class DynamicJobLoaderServiceTest {
     assertEquals("replace-db-failure-job", replaced.jobName());
     assertTrue(replaced.details().contains("id=64"), replaced.details());
     assertTrue(replaced.details().contains("db down"), replaced.details());
-    assertTrue(replaced.details().contains(newJar.path().toString()), replaced.details());
+    assertTrue(replaced.details().contains(newJar.path() + " was deleted"), replaced.details());
+  }
+
+  @Test
+  void replaceJar_commitOutcomeUnknownButDefinitionReferencesNewJar_keepsNewJarDeletesOldJar()
+      throws Exception {
+    JobDefinitionEntity entity = createEntity(66L, "replace-commit-unknown-job", true, null);
+    JarUploadService.StoredJar newJar = storedReplacement("replace-commit-unknown-job");
+    TransientDataAccessResourceException failure =
+        new TransientDataAccessResourceException("connection lost during commit");
+    JobDefinitionEntity committed =
+        createEntity(66L, "replace-commit-unknown-job", true, LoadResult.UNLOADED);
+    committed.setJarFilePath(newJar.path().toString());
+
+    // The last read is the re-read after the failure: the commit reached the database.
+    when(jobDefinitionRepository.findById(66L))
+        .thenReturn(
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(committed));
+    when(jobRepository.findRunningJobExecutions("replace-commit-unknown-job"))
+        .thenReturn(Collections.emptySet());
+    when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
+    when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0))
+        .thenThrow(failure);
+
+    TransientDataAccessResourceException thrown =
+        assertThrows(
+            TransientDataAccessResourceException.class,
+            () -> service.replaceJar(66L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
+
+    assertSame(failure, thrown);
+    verify(jarUploadService, never()).autoApproveIfEnabled(any());
+    assertTrue(Files.exists(newJar.path()), "The referenced new JAR must be kept");
+    assertFalse(Files.exists(Path.of(validJarPath)), "The unreferenced old JAR must be deleted");
+    assertTrue(lifecycleLocksOf(service).isEmpty());
+
+    AuditEvent replaced = singleReplacedAuditEvent();
+    assertEquals(AuditEvent.FAILURE, replaced.outcome());
+    assertTrue(replaced.details().contains("id=66"), replaced.details());
+    assertTrue(replaced.details().contains("connection lost during commit"), replaced.details());
+    assertTrue(
+        replaced.details().contains("already references the new JAR " + newJar.path()),
+        replaced.details());
+    assertTrue(replaced.details().contains("JAR deleted: " + validJarPath), replaced.details());
+    assertFalse(replaced.details().contains("was deleted"), replaced.details());
+  }
+
+  @Test
+  void replaceJar_transactionFailsAndDefinitionGone_deletesNewJarKeepsOldJar() throws Exception {
+    JobDefinitionEntity entity = createEntity(68L, "replace-gone-job", true, null);
+    JarUploadService.StoredJar newJar = storedReplacement("replace-gone-job");
+    TransientDataAccessResourceException failure =
+        new TransientDataAccessResourceException("connection lost during commit");
+
+    // The last read is the re-read after the failure: the definition no longer exists.
+    when(jobDefinitionRepository.findById(68L))
+        .thenReturn(
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.of(entity),
+            Optional.empty());
+    when(jobRepository.findRunningJobExecutions("replace-gone-job"))
+        .thenReturn(Collections.emptySet());
+    when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
+    when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0))
+        .thenThrow(failure);
+
+    assertThrows(
+        TransientDataAccessResourceException.class,
+        () -> service.replaceJar(68L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
+
+    assertFalse(Files.exists(newJar.path()), "The unreferenced new JAR must be deleted");
+    assertTrue(Files.exists(Path.of(validJarPath)), "The current JAR must be kept");
+    assertTrue(
+        singleReplacedAuditEvent().details().contains(newJar.path() + " was deleted"),
+        "audit must name the deleted new JAR");
+  }
+
+  @Test
+  void replaceJar_commitOutcomeUnknownAndRereadFails_keepsNewJarAsPossibleOrphan()
+      throws Exception {
+    JobDefinitionEntity entity = createEntity(67L, "replace-reread-fails-job", true, null);
+    JarUploadService.StoredJar newJar = storedReplacement("replace-reread-fails-job");
+    TransientDataAccessResourceException failure =
+        new TransientDataAccessResourceException("connection lost during commit");
+    TransientDataAccessResourceException readFailure =
+        new TransientDataAccessResourceException("database unreachable");
+
+    // The last read is the re-read after the failure, and it fails too.
+    when(jobDefinitionRepository.findById(67L))
+        .thenReturn(Optional.of(entity), Optional.of(entity), Optional.of(entity))
+        .thenReturn(Optional.of(entity))
+        .thenThrow(readFailure);
+    when(jobRepository.findRunningJobExecutions("replace-reread-fails-job"))
+        .thenReturn(Collections.emptySet());
+    when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
+    when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0))
+        .thenThrow(failure);
+
+    TransientDataAccessResourceException thrown =
+        assertThrows(
+            TransientDataAccessResourceException.class,
+            () -> service.replaceJar(67L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
+
+    assertSame(failure, thrown);
+    assertTrue(List.of(thrown.getSuppressed()).contains(readFailure));
+    assertTrue(Files.exists(newJar.path()), "The new JAR must be kept when the outcome is unknown");
+    assertTrue(Files.exists(Path.of(validJarPath)), "The current JAR must be kept");
+    assertTrue(lifecycleLocksOf(service).isEmpty());
+
+    AuditEvent replaced = singleReplacedAuditEvent();
+    assertEquals(AuditEvent.FAILURE, replaced.outcome());
+    assertTrue(replaced.details().contains("id=67"), replaced.details());
+    assertTrue(replaced.details().contains("database unreachable"), replaced.details());
+    assertTrue(
+        replaced.details().contains("new JAR " + newJar.path() + " was kept as a possible orphan"),
+        replaced.details());
   }
 
   @Test

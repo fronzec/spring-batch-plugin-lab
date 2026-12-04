@@ -633,14 +633,20 @@ public class DynamicJobLoaderService {
    *
    * <p>A missing previous JAR is not an error. If it cannot be removed after commit, the
    * replacement still succeeds, a warning is logged, and the {@code JAR_REPLACED} success audit
-   * names the orphan JAR path. Any failure before or at commit deletes the newly stored JAR (best
-   * effort), emits a {@code JAR_REPLACED} failure audit, and propagates the original exception.
-   * A failure before the unload (an invalid JAR or running executions) changes nothing: the
-   * definition, its current JAR, and the plugin stay as they were, loaded if they were loaded.
-   * A failure during the unload after the plugin was unregistered (closing its classloader or
-   * saving the {@code UNLOADED} status) leaves the plugin unregistered and not runnable on this
-   * instance, and the failure audit says so. A failure after the unload (the database update)
-   * leaves the plugin unloaded. In both cases the definition keeps its current JAR and metadata.
+   * names the orphan JAR path. Any failure before or at commit emits a {@code JAR_REPLACED}
+   * failure audit and propagates the original exception. A failure before the unload (an invalid
+   * JAR or running executions) changes nothing: the definition, its current JAR, and the plugin
+   * stay as they were, loaded if they were loaded. A failure during the unload after the plugin
+   * was unregistered (closing its classloader or saving the {@code UNLOADED} status) leaves the
+   * plugin unregistered and not runnable on this instance, and the failure audit says so. In both
+   * cases the newly stored JAR is deleted (best effort) and the definition keeps its current JAR.
+   *
+   * <p>A failure of the replace transaction leaves the plugin unloaded. Because a commit failure
+   * can have an unknown outcome, the definition is re-read before any JAR is deleted: if it still
+   * references the current JAR, the new JAR is deleted; if it already references the new JAR, the
+   * new JAR is kept and the previous JAR is deleted as on success, but no auto-approval is applied,
+   * so the approval stays {@code PENDING}; if it cannot be read, the new JAR is kept and the
+   * failure audit names it as a possible orphan.
    *
    * @param definitionId the database ID of the job definition whose JAR is replaced
    * @param file the replacement JAR
@@ -652,9 +658,8 @@ public class DynamicJobLoaderService {
    *     discarded and nothing else is changed
    * @throws InvalidJarException if the replacement JAR fails validation; nothing is changed and
    *     the plugin stays as it was
-   * @throws org.springframework.dao.DataAccessException if the database update fails; the
-   *     transaction is rolled back, the new JAR is deleted, the previous JAR is kept, and the
-   *     plugin stays unloaded
+   * @throws org.springframework.dao.DataAccessException if the database update fails; the plugin
+   *     stays unloaded, and the JAR the re-read definition references is kept
    */
   public JobDefinitionEntity replaceJar(
       Long definitionId, MultipartFile file, String version, String mainClassName) {
@@ -694,25 +699,27 @@ public class DynamicJobLoaderService {
               status -> applyReplacement(definitionId, newJar, version, mainClassName));
     } catch (RuntimeException e) {
       String outcome;
-      String newJarOutcome =
-          storedJar == null ? "no new JAR was stored" : discardStoredJar(storedJar.path(), e);
-      if (!unregistered[0]) {
-        outcome = "Nothing was changed; " + newJarOutcome + ".";
-      } else if (!unloaded) {
+      if (unloaded) {
+        // Only the replace transaction runs after the unload, and its commit may have reached the
+        // database even though it threw.
         outcome =
-            "The plugin was unregistered and is no longer runnable on this instance, but its load"
-                + " status could not be saved as UNLOADED; the definition and its current JAR "
-                + previousJarPath
-                + " were kept; "
-                + newJarOutcome
-                + ".";
+            "The plugin was unloaded and stays unloaded; "
+                + settleJarsAfterFailedReplace(definitionId, storedJar.path(), previousJarPath, e);
       } else {
-        outcome =
-            "The plugin was unloaded and stays unloaded; the definition and its current JAR "
-                + previousJarPath
-                + " were kept; "
-                + newJarOutcome
-                + ".";
+        String newJarOutcome =
+            storedJar == null ? "no new JAR was stored" : discardStoredJar(storedJar.path(), e);
+        if (!unregistered[0]) {
+          outcome = "Nothing was changed; " + newJarOutcome + ".";
+        } else {
+          outcome =
+              "The plugin was unregistered and is no longer runnable on this instance, but its"
+                  + " load status could not be saved as UNLOADED; the definition and its current"
+                  + " JAR "
+                  + previousJarPath
+                  + " were kept; "
+                  + newJarOutcome
+                  + ".";
+        }
       }
       log.error(
           "Failed to replace JAR of job definition id={} jobName='{}' version={}: {}",
@@ -824,6 +831,61 @@ public class DynamicJobLoaderService {
           e.toString());
       return "auto-approval failed, approval stays PENDING (" + e + ")";
     }
+  }
+
+  /**
+   * Decides which JAR to keep after the replace transaction threw, since a commit failure can have
+   * an unknown outcome. Re-reads the definition outside any transaction: if it references the new
+   * JAR, the commit reached the database, so the new JAR is kept and the previous one is deleted as
+   * on success; if it does not, the new JAR is deleted; if it cannot be read, the new JAR is kept
+   * as a possible orphan. A re-read failure is added to {@code failure} as suppressed.
+   *
+   * @return a human-readable outcome for the failure audit detail
+   */
+  private String settleJarsAfterFailedReplace(
+      Long definitionId, Path newJar, String previousJarPath, RuntimeException failure) {
+    String referencedJarPath;
+    try {
+      referencedJarPath =
+          jobDefinitionRepository
+              .findById(definitionId)
+              .map(JobDefinitionEntity::getJarFilePath)
+              .orElse(null);
+    } catch (RuntimeException readFailure) {
+      failure.addSuppressed(readFailure);
+      log.warn(
+          "Could not re-read job definition id={} after a failed replace; keeping the new JAR as"
+              + " a possible orphan: {} ({})",
+          definitionId,
+          newJar,
+          readFailure.toString());
+      return "the definition could not be re-read ("
+          + readFailure.getMessage()
+          + "), so the new JAR "
+          + newJar
+          + " was kept as a possible orphan.";
+    }
+    if (newJar.toString().equals(referencedJarPath)) {
+      log.warn(
+          "Replace of job definition id={} threw, but the definition already references the new"
+              + " JAR {}; keeping it",
+          definitionId,
+          newJar);
+      String previousJarOutcome =
+          newJar.toString().equals(previousJarPath)
+              ? "previous JAR path unchanged"
+              : deleteJarAfterCommit(definitionId, previousJarPath);
+      return "the definition already references the new JAR "
+          + newJar
+          + ", which was kept; previous "
+          + previousJarOutcome
+          + ".";
+    }
+    return "the definition and its current JAR "
+        + previousJarPath
+        + " were kept; "
+        + discardStoredJar(newJar, failure)
+        + ".";
   }
 
   /**
