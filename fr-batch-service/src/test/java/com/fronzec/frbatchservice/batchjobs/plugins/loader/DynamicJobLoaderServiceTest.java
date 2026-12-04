@@ -756,6 +756,64 @@ class DynamicJobLoaderServiceTest {
   }
 
   @Test
+  void deleteJob_executionStartsDuringDelete_throwsDeleteConflictAndAuditsReason() throws Exception {
+    JobDefinitionEntity entity = createEntity(49L, "delete-race-job", true, null);
+    DataIntegrityViolationException failure =
+        new DataIntegrityViolationException("fk_job_executions_audit_job_definition_id");
+
+    when(jobDefinitionRepository.findById(49L)).thenReturn(Optional.of(entity));
+    // No history at the guard; an execution on another instance writes it before the commit.
+    when(jobExecutionAuditRepository.existsByJobDefinitionId(49L)).thenReturn(false, true);
+    doThrow(failure).when(jobDefinitionRepository).deleteById(49L);
+
+    JobDeleteConflictException thrown =
+        assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(49L, true));
+
+    assertSame(failure, thrown.getCause());
+    assertTrue(thrown.getMessage().contains("execution history"), thrown.getMessage());
+    assertTrue(thrown.getMessage().contains("id=49"), thrown.getMessage());
+    assertTrue(
+        thrown.getMessage().contains("POST /jobs/definitions/49/load"), thrown.getMessage());
+    verify(transactionManager).rollback(any());
+    verify(transactionManager, never()).commit(any());
+    verify(pluginRegistryService).unregisterDynamicPlugin("delete-race-job");
+    assertTrue(Files.exists(Path.of(validJarPath)), "JAR must be kept when the delete conflicts");
+    assertTrue(lifecycleLocksOf(service).isEmpty());
+
+    AuditEvent deleted = singleDeletedAuditEvent();
+    assertEquals(AuditEvent.FAILURE, deleted.outcome());
+    assertTrue(deleted.details().contains("id=49"), deleted.details());
+    assertTrue(
+        deleted.details().contains("gained execution history while it was being deleted"),
+        deleted.details());
+    assertTrue(deleted.details().contains("The plugin was unloaded"), deleted.details());
+  }
+
+  @Test
+  void deleteJob_historyRecheckFails_rethrowsOriginalWithRecheckFailureSuppressed() {
+    JobDefinitionEntity entity = createEntity(50L, "delete-recheck-fails-job", true, null);
+    DataIntegrityViolationException failure =
+        new DataIntegrityViolationException("fk_job_executions_audit_job_definition_id");
+    RuntimeException readFailure = new RuntimeException("database unreachable");
+
+    when(jobDefinitionRepository.findById(50L)).thenReturn(Optional.of(entity));
+    when(jobExecutionAuditRepository.existsByJobDefinitionId(50L))
+        .thenReturn(false)
+        .thenThrow(readFailure);
+    doThrow(failure).when(jobDefinitionRepository).deleteById(50L);
+
+    DataIntegrityViolationException thrown =
+        assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(50L, true));
+
+    assertSame(failure, thrown);
+    assertTrue(List.of(thrown.getSuppressed()).contains(readFailure));
+    assertTrue(Files.exists(Path.of(validJarPath)), "JAR must be kept when the DB delete fails");
+    AuditEvent deleted = singleDeletedAuditEvent();
+    assertEquals(AuditEvent.FAILURE, deleted.outcome());
+    assertTrue(deleted.details().contains("id=50"), deleted.details());
+  }
+
+  @Test
   void deleteJob_nonexistentId_throwsNotFoundAndRetainsNoLock() throws Exception {
     when(jobDefinitionRepository.findById(999L)).thenReturn(Optional.empty());
 
