@@ -133,6 +133,19 @@ ______________________________________________________________________
   - Each instance must independently load its plugins.
   - No distributed consensus on load state — instances may diverge.
   - Load/unload via the load balancer hits only one instance unless sticky sessions are configured.
+  - Lifecycle locks are local to each JVM, so a `DELETE /jobs/definitions/{id}` on one instance can
+    race with an execution of the same job started on another. The execution-history check runs
+    before the delete transaction; if the execution writes its `job_executions_audit` row in
+    between, the delete fails on that table's foreign key, is rolled back, and returns `409` with
+    a `JOB_DELETED` failure audit that says the definition gained execution history during the
+    delete. The definition, its parameter templates, and its JAR are kept, but the plugin was
+    already unloaded on the instance that handled the DELETE: load it again
+    (`POST /jobs/definitions/{id}/load`) or disable it. The other instances are not affected.
+    Remaining limits: if the history re-check after the rollback fails, or the database reports
+    the race as a lock timeout or deadlock instead of a foreign-key violation, the DELETE returns
+    `500` with the same kept state. If the delete commits first, the racing execution still runs
+    but its `job_executions_audit` row cannot be written, so it runs unaudited and a warning is
+    logged.
 - [ ] **No horizontal plugin execution**: A single plugin job execution runs on a single instance.
   For distributed processing, use Spring Batch remote partitioning instead.
 - [ ] **Plugin JAR size limit**: Very large JARs (>100MB) may cause high upload latency and

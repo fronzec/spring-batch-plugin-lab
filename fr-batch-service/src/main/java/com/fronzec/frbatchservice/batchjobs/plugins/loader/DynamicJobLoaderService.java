@@ -34,6 +34,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.context.ApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -486,6 +487,13 @@ public class DynamicJobLoaderService {
    * should be disabled instead. {@code force=true} does not bypass this guard: it only skips the
    * running-execution guard, and it does not stop running executions.
    *
+   * <p>The lifecycle lock is JVM-local, so an execution started on another instance can write
+   * history after this guard passed. The delete then fails on the {@code job_executions_audit}
+   * foreign key and is rolled back; when the history exists after the rollback, that failure is
+   * reported as a {@link JobDeleteConflictException} too. In that case the plugin was already
+   * unloaded on this instance, while the definition, its parameter templates, and its JAR are
+   * kept.
+   *
    * <p>A missing JAR file is not an error. If the JAR cannot be removed after commit, the delete
    * still succeeds, a warning is logged, and the {@code JOB_DELETED} success audit names the
    * orphan JAR path. Any failure up to and including the commit emits a {@code JOB_DELETED}
@@ -495,7 +503,8 @@ public class DynamicJobLoaderService {
    * @param force if {@code true}, skip the running-execution guard
    * @throws NoSuchElementException if the definition does not exist
    * @throws JobDeleteConflictException if the definition has execution history, regardless of
-   *     {@code force}; nothing is unloaded or deleted
+   *     {@code force}; nothing is unloaded or deleted, unless the history appeared during the
+   *     delete, in which case the plugin stays unloaded and nothing is deleted
    * @throws JobUnloadConflictException if the job has running executions and {@code force} is
    *     {@code false}; nothing is deleted
    * @throws org.springframework.dao.DataAccessException if the database delete fails; the
@@ -539,11 +548,15 @@ public class DynamicJobLoaderService {
       unloaded = true;
       // doUnloadJob persisted the entity as UNLOADED, so delete by id inside the transaction
       // instead of deleting the now-stale instance read above.
-      lifecycleTransaction.executeWithoutResult(
-          status -> {
-            jobParameterTemplateRepository.deleteByJobDefinitionId(definitionId);
-            jobDefinitionRepository.deleteById(definitionId);
-          });
+      try {
+        lifecycleTransaction.executeWithoutResult(
+            status -> {
+              jobParameterTemplateRepository.deleteByJobDefinitionId(definitionId);
+              jobDefinitionRepository.deleteById(definitionId);
+            });
+      } catch (DataIntegrityViolationException e) {
+        throw historyConflictOrOriginal(definitionId, jobName, e);
+      }
     } catch (RuntimeException e) {
       String outcome =
           unloaded
@@ -585,6 +598,41 @@ public class DynamicJobLoaderService {
             "Job definition deleted: id=" + definitionId + " (force=" + force + "); " + jarOutcome,
             AuditEvent.SUCCESS,
             LocalDateTime.now()));
+  }
+
+  /**
+   * Classifies an integrity violation from the delete transaction. The lifecycle lock is
+   * JVM-local, so an execution started on another instance can write {@code job_executions_audit}
+   * rows after the history guard passed; the delete then fails on that table's foreign key. The
+   * history is re-checked after the rollback: if it now exists, the failure is reported as a
+   * {@link JobDeleteConflictException}; otherwise, or if the re-check fails, the original failure
+   * is returned unchanged.
+   */
+  private RuntimeException historyConflictOrOriginal(
+      Long definitionId, String jobName, DataIntegrityViolationException failure) {
+    boolean hasHistory;
+    try {
+      hasHistory = jobExecutionAuditRepository.existsByJobDefinitionId(definitionId);
+    } catch (RuntimeException readFailure) {
+      failure.addSuppressed(readFailure);
+      return failure;
+    }
+    if (!hasHistory) {
+      return failure;
+    }
+    return new JobDeleteConflictException(
+        "Job definition \""
+            + jobName
+            + "\" (id="
+            + definitionId
+            + ") gained execution history while it was being deleted, likely from an execution"
+            + " started on another instance, and cannot be deleted. Its plugin was unloaded on"
+            + " this instance: load it again (POST /jobs/definitions/"
+            + definitionId
+            + "/load) or disable it (PUT /jobs/definitions/"
+            + definitionId
+            + "/disable).",
+        failure);
   }
 
   /**

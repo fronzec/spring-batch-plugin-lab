@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -47,6 +49,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -96,7 +99,8 @@ class DynamicJobLoadingIntegrationTest {
   @Autowired private JobsManagerService jobsManagerService;
   @Autowired private PluginRegistryService pluginRegistryService;
   @Autowired private DynamicJobLoaderService loaderService;
-  @Autowired private JobExecutionAuditRepository jobExecutionAuditRepository;
+  // Spy keeps the real repository behaviour; test 19 stubs one call to simulate a race.
+  @MockitoSpyBean private JobExecutionAuditRepository jobExecutionAuditRepository;
   @Autowired private JobRepository jobRepository;
 
   @MockitoBean private ApiClient apiClient;
@@ -683,12 +687,49 @@ class DynamicJobLoadingIntegrationTest {
     assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
   }
 
-  /* ── 19. DELETE a loaded plugin → 204, unregistered, row and JAR removed ── */
+  /* ── 19. DELETE racing an execution start → 409, plugin unloaded, row and JAR kept ── */
 
   @Test
   @Order(19)
+  void deleteRacingExecutionStart_returnsConflict_andKeepsRowAndJar() throws Exception {
+    // Simulate an execution on another instance: the history guard sees no history, but the
+    // job_executions_audit rows written by tests 11 and 12 make the real delete hit the
+    // foreign key at commit.
+    assertThat(jobExecutionAuditRepository.existsByJobDefinitionId(definitionId)).isTrue();
+    if (!pluginRegistryService.getRegisteredJobNames().contains(JOB_NAME)) {
+      loaderService.loadJob(definitionId);
+    }
+    Path storedJar =
+        Path.of(jobDefinitionRepository.findById(definitionId).orElseThrow().getJarFilePath());
+    // The spy wraps an interface proxy, so later calls answer from another, unstubbed method.
+    doReturn(false)
+        .doAnswer(
+            invocation ->
+                !jobExecutionAuditRepository.findByJobDefinitionId(definitionId).isEmpty())
+        .when(jobExecutionAuditRepository)
+        .existsByJobDefinitionId(definitionId);
+
+    mockMvc
+        .perform(delete(JOBS_BASE + "/definitions/" + definitionId).param("force", "true"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.status").value(409))
+        .andExpect(jsonPath("$.error").value("Conflict"))
+        .andExpect(
+            jsonPath("$.message")
+                .value(containsString("gained execution history while it was being deleted")));
+
+    assertThat(jobDefinitionRepository.existsById(definitionId)).isTrue();
+    assertThat(storedJar).exists();
+    assertThat(pluginRegistryService.getRegisteredJobNames()).doesNotContain(JOB_NAME);
+    assertThat(jobExecutionAuditRepository.existsByJobDefinitionId(definitionId)).isTrue();
+  }
+
+  /* ── 20. DELETE a loaded plugin → 204, unregistered, row and JAR removed ── */
+
+  @Test
+  @Order(20)
   void deleteLoadedPlugin_returnsNoContent_andUnregistersJob() throws Exception {
-    // Remove the execution history that blocked test 15 so this test isolates the
+    // Remove the execution history that blocked tests 15 and 19 so this test isolates the
     // lifecycle behaviour of deleting a loaded plugin.
     jobExecutionAuditRepository.deleteAll(
         jobExecutionAuditRepository.findByJobDefinitionId(definitionId));
@@ -709,10 +750,10 @@ class DynamicJobLoadingIntegrationTest {
     assertThat(storedJar).doesNotExist();
   }
 
-  /* ── 20. DELETE an unknown definition → 404 error envelope ────────────── */
+  /* ── 21. DELETE an unknown definition → 404 error envelope ────────────── */
 
   @Test
-  @Order(20)
+  @Order(21)
   void deleteNonExistentDefinition_returnsNotFound() throws Exception {
     mockMvc
         .perform(delete(JOBS_BASE + "/definitions/99999"))

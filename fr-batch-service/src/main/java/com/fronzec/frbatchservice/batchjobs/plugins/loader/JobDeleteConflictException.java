@@ -17,4 +17,14 @@ public class JobDeleteConflictException extends RuntimeException {
   public JobDeleteConflictException(String message) {
     super(message);
   }
+
+  /**
+   * Creates a delete conflict detected from a database failure, such as a foreign-key violation.
+   *
+   * @param message why the delete was rejected and what to do instead
+   * @param cause the database failure that revealed the conflict
+   */
+  public JobDeleteConflictException(String message, Throwable cause) {
+    super(message, cause);
+  }
 }
