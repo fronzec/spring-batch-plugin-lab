@@ -1025,6 +1025,50 @@ class DynamicJobLoaderServiceTest {
   }
 
   @Test
+  void replaceJar_unloadedStatusSaveFails_auditsUnregisteredPluginAndDiscardsNewJar()
+      throws Exception {
+    JobDefinitionEntity entity =
+        createEntity(65L, "replace-unload-save-job", true, LoadResult.LOADED);
+    DynamicJobClassLoader classLoader = mock(DynamicJobClassLoader.class);
+    classLoadersOf(service).put(65L, classLoader);
+    JarUploadService.StoredJar newJar = storedReplacement("replace-unload-save-job");
+    DataIntegrityViolationException failure = new DataIntegrityViolationException("db down");
+
+    when(jobDefinitionRepository.findById(65L)).thenReturn(Optional.of(entity));
+    when(jobRepository.findRunningJobExecutions("replace-unload-save-job"))
+        .thenReturn(Collections.emptySet());
+    when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
+    // The unload unregisters the plugin and closes its classloader, then saving UNLOADED fails.
+    when(jobDefinitionRepository.save(any(JobDefinitionEntity.class))).thenThrow(failure);
+
+    DataIntegrityViolationException thrown =
+        assertThrows(
+            DataIntegrityViolationException.class,
+            () -> service.replaceJar(65L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
+
+    assertSame(failure, thrown);
+    verify(pluginRegistryService).unregisterDynamicPlugin("replace-unload-save-job");
+    verify(classLoader).cleanup();
+    verifyNoInteractions(transactionManager);
+    assertFalse(Files.exists(newJar.path()), "The stored new JAR must be discarded");
+    assertTrue(Files.exists(Path.of(validJarPath)), "Current JAR must be kept");
+    assertTrue(lifecycleLocksOf(service).isEmpty());
+
+    AuditEvent replaced = singleReplacedAuditEvent();
+    assertEquals(AuditEvent.FAILURE, replaced.outcome());
+    assertTrue(replaced.details().contains("id=65"), replaced.details());
+    assertTrue(replaced.details().contains("db down"), replaced.details());
+    assertFalse(replaced.details().contains("Nothing was changed"), replaced.details());
+    assertTrue(
+        replaced.details().contains("no longer runnable on this instance"), replaced.details());
+    assertTrue(
+        replaced.details().contains("load status could not be saved as UNLOADED"),
+        replaced.details());
+    assertTrue(replaced.details().contains(validJarPath + " were kept"), replaced.details());
+    assertTrue(replaced.details().contains(newJar.path() + " was deleted"), replaced.details());
+  }
+
+  @Test
   void replaceJar_databaseUpdateFails_deletesNewJarKeepsOldJarAndAuditsFailure() throws Exception {
     JobDefinitionEntity entity = createEntity(64L, "replace-db-failure-job", true, null);
     JarUploadService.StoredJar newJar = storedReplacement("replace-db-failure-job");
