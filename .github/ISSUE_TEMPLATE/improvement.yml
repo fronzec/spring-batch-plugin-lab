@@ -1,5 +1,6 @@
 name: Improvement or follow-up
 description: Propose a feature, improvement, or follow-up task with clear acceptance criteria.
+projects: ["fronzec/10"]
 title: "feat(<area>): <summary>"
 labels: ["enhancement"]
 body:
@@ -24,11 +25,18 @@ body:
       description: Observable outcomes that make this issue done.
     validations:
       required: true
-  - type: input
+  - type: dropdown
     id: area
     attributes:
       label: Affected Area
-      description: Module or capability affected (for example, plugin lifecycle or batch-ops-ui).
+      description: Module or capability affected; matches the Area field of the project.
+      options:
+        - Plugin lifecycle
+        - Plugin registry
+        - Plugins build
+        - Batch service
+        - batch-ops-ui
+        - CI and tooling
     validations:
       required: true
   - type: textarea
