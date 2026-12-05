@@ -27,8 +27,7 @@ public class PluginController {
     private final JobDefinitionRepository jobDefinitionRepository;
 
     public PluginController(
-            PluginRegistryService pluginRegistryService,
-            JobDefinitionRepository jobDefinitionRepository) {
+            PluginRegistryService pluginRegistryService, JobDefinitionRepository jobDefinitionRepository) {
         this.pluginRegistryService = pluginRegistryService;
         this.jobDefinitionRepository = jobDefinitionRepository;
     }
@@ -44,22 +43,18 @@ public class PluginController {
     @GetMapping("/plugins")
     public ResponseEntity<List<MergedPluginInfoResponse>> listPlugins() {
         // 1. Classpath plugins (take precedence)
-        List<MergedPluginInfoResponse> classpath =
-                pluginRegistryService.getPlugins().stream()
-                        .map(MergedPluginInfoResponse::fromClasspath)
-                        .toList();
+        List<MergedPluginInfoResponse> classpath = pluginRegistryService.getPlugins().stream()
+                .map(MergedPluginInfoResponse::fromClasspath)
+                .toList();
 
         Set<String> classpathNames =
-                classpath.stream()
-                        .map(MergedPluginInfoResponse::jobName)
-                        .collect(Collectors.toSet());
+                classpath.stream().map(MergedPluginInfoResponse::jobName).collect(Collectors.toSet());
 
         // 2. Database definitions (enabled only, exclude name collisions)
-        List<MergedPluginInfoResponse> uploaded =
-                jobDefinitionRepository.findByEnabled(true).stream()
-                        .filter(e -> !classpathNames.contains(e.getJobName()))
-                        .map(MergedPluginInfoResponse::fromEntity)
-                        .toList();
+        List<MergedPluginInfoResponse> uploaded = jobDefinitionRepository.findByEnabled(true).stream()
+                .filter(e -> !classpathNames.contains(e.getJobName()))
+                .map(MergedPluginInfoResponse::fromEntity)
+                .toList();
 
         // 3. Merge
         List<MergedPluginInfoResponse> merged = new ArrayList<>(classpath);

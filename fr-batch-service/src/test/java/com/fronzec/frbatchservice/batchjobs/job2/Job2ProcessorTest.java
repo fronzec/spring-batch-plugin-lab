@@ -23,55 +23,57 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class Job2ProcessorTest {
 
-  @Mock private PersonV2Repository personV2Repository;
+    @Mock
+    private PersonV2Repository personV2Repository;
 
-  @InjectMocks private Job2Processor processor;
+    @InjectMocks
+    private Job2Processor processor;
 
-  @Test
-  void process_mapsPersonsToPayloadItemsAndWrapsGroup() {
-    DispatchedGroupEntity group = new DispatchedGroupEntity();
-    group.setId(1L);
-    group.setDispatchStatus(DispatchStatus.ERROR);
+    @Test
+    void process_mapsPersonsToPayloadItemsAndWrapsGroup() {
+        DispatchedGroupEntity group = new DispatchedGroupEntity();
+        group.setId(1L);
+        group.setDispatchStatus(DispatchStatus.ERROR);
 
-    PersonsV2Entity person = new PersonsV2Entity();
-    person.setId(10L);
-    person.setUuidV4("uuid-aaa");
-    person.setFirstName("Alice");
-    person.setLastName("Smith");
-    person.setEmail("alice@example.com");
-    person.setProfession("Engineer");
-    person.setFkDispatchedGroupId(1L);
-    person.setSalary(BigDecimal.valueOf(75000));
-    person.setSnapshotDate(LocalDate.of(2026, 1, 1));
+        PersonsV2Entity person = new PersonsV2Entity();
+        person.setId(10L);
+        person.setUuidV4("uuid-aaa");
+        person.setFirstName("Alice");
+        person.setLastName("Smith");
+        person.setEmail("alice@example.com");
+        person.setProfession("Engineer");
+        person.setFkDispatchedGroupId(1L);
+        person.setSalary(BigDecimal.valueOf(75000));
+        person.setSnapshotDate(LocalDate.of(2026, 1, 1));
 
-    when(personV2Repository.findByFkDispatchedGroupId(1L)).thenReturn(List.of(person));
+        when(personV2Repository.findByFkDispatchedGroupId(1L)).thenReturn(List.of(person));
 
-    RecoveryGroupPayload result = processor.process(group);
+        RecoveryGroupPayload result = processor.process(group);
 
-    assertNotNull(result);
-    assertEquals(group, result.dispatchedGroup());
-    assertEquals(1, result.payloadItems().size());
+        assertNotNull(result);
+        assertEquals(group, result.dispatchedGroup());
+        assertEquals(1, result.payloadItems().size());
 
-    var item = result.payloadItems().get(0);
-    assertEquals("uuid-aaa", item.getUuidV4());
-    assertEquals("Alice", item.getFirstName());
-    assertEquals("Smith", item.getLastName());
-    assertEquals("alice@example.com", item.getEmail());
-    assertEquals("Engineer", item.getProfession());
-  }
+        var item = result.payloadItems().get(0);
+        assertEquals("uuid-aaa", item.getUuidV4());
+        assertEquals("Alice", item.getFirstName());
+        assertEquals("Smith", item.getLastName());
+        assertEquals("alice@example.com", item.getEmail());
+        assertEquals("Engineer", item.getProfession());
+    }
 
-  @Test
-  void process_emptyPersonList_producesEmptyPayload() {
-    DispatchedGroupEntity group = new DispatchedGroupEntity();
-    group.setId(2L);
-    group.setDispatchStatus(DispatchStatus.ERROR);
+    @Test
+    void process_emptyPersonList_producesEmptyPayload() {
+        DispatchedGroupEntity group = new DispatchedGroupEntity();
+        group.setId(2L);
+        group.setDispatchStatus(DispatchStatus.ERROR);
 
-    when(personV2Repository.findByFkDispatchedGroupId(2L)).thenReturn(List.of());
+        when(personV2Repository.findByFkDispatchedGroupId(2L)).thenReturn(List.of());
 
-    RecoveryGroupPayload result = processor.process(group);
+        RecoveryGroupPayload result = processor.process(group);
 
-    assertNotNull(result);
-    assertEquals(group, result.dispatchedGroup());
-    assertEquals(0, result.payloadItems().size());
-  }
+        assertNotNull(result);
+        assertEquals(group, result.dispatchedGroup());
+        assertEquals(0, result.payloadItems().size());
+    }
 }

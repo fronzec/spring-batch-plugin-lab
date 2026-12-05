@@ -28,54 +28,52 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Component
 public class Job2Plugin implements BatchJobPlugin {
 
-  private static final String JOB_NAME = "job2";
-  private static final String VERSION = "1.0.0";
+    private static final String JOB_NAME = "job2";
+    private static final String VERSION = "1.0.0";
 
-  private final JobCompletionNotificationListener listener;
-  private final Step job2Step;
+    private final JobCompletionNotificationListener listener;
+    private final Step job2Step;
 
-  public Job2Plugin(
-      JobCompletionNotificationListener listener,
-      @Qualifier("job2Step") Step job2Step) {
-    this.listener = listener;
-    this.job2Step = job2Step;
-  }
+    public Job2Plugin(JobCompletionNotificationListener listener, @Qualifier("job2Step") Step job2Step) {
+        this.listener = listener;
+        this.job2Step = job2Step;
+    }
 
-  @Override
-  public String getJobName() {
-    return JOB_NAME;
-  }
+    @Override
+    public String getJobName() {
+        return JOB_NAME;
+    }
 
-  @Override
-  public String getVersion() {
-    return VERSION;
-  }
+    @Override
+    public String getVersion() {
+        return VERSION;
+    }
 
-  @Override
-  public Job configureJob(
-      JobRepository jobRepository,
-      PlatformTransactionManager transactionManager,
-      ApplicationContext parentContext) {
-    return new JobBuilder(JOB_NAME, jobRepository)
-        .incrementer(new RunIdIncrementer())
-        .listener(listener)
-        .flow(job2Step)
-        .end()
-        .build();
-  }
+    @Override
+    public Job configureJob(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            ApplicationContext parentContext) {
+        return new JobBuilder(JOB_NAME, jobRepository)
+                .incrementer(new RunIdIncrementer())
+                .listener(listener)
+                .flow(job2Step)
+                .end()
+                .build();
+    }
 
-  @Override
-  public Map<String, String> getDefaultParameters() {
-    return Map.of("paramname", "paramvalue");
-  }
+    @Override
+    public Map<String, String> getDefaultParameters() {
+        return Map.of("paramname", "paramvalue");
+    }
 
-  @Override
-  public List<String> getRequiredDependencies() {
-    return List.of();
-  }
+    @Override
+    public List<String> getRequiredDependencies() {
+        return List.of();
+    }
 
-  @Override
-  public JobMetadata getMetadata() {
-    return new Job2Metadata();
-  }
+    @Override
+    public JobMetadata getMetadata() {
+        return new Job2Metadata();
+    }
 }

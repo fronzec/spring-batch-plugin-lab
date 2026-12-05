@@ -24,33 +24,31 @@ import org.springframework.stereotype.Component;
 @Component
 public class PluginHealthIndicator implements HealthIndicator {
 
-  private final PluginRegistryService pluginRegistryService;
-  private final JobDefinitionRepository jobDefinitionRepository;
-  private final String jarDir;
+    private final PluginRegistryService pluginRegistryService;
+    private final JobDefinitionRepository jobDefinitionRepository;
+    private final String jarDir;
 
-  public PluginHealthIndicator(
-      PluginRegistryService pluginRegistryService,
-      JobDefinitionRepository jobDefinitionRepository,
-      @Value("${fr-batch-service.plugins.jar-dir}") String jarDir) {
-    this.pluginRegistryService = pluginRegistryService;
-    this.jobDefinitionRepository = jobDefinitionRepository;
-    this.jarDir = jarDir;
-  }
+    public PluginHealthIndicator(
+            PluginRegistryService pluginRegistryService,
+            JobDefinitionRepository jobDefinitionRepository,
+            @Value("${fr-batch-service.plugins.jar-dir}") String jarDir) {
+        this.pluginRegistryService = pluginRegistryService;
+        this.jobDefinitionRepository = jobDefinitionRepository;
+        this.jarDir = jarDir;
+    }
 
-  @Override
-  public Health health() {
-    int loaded = pluginRegistryService.getPlugins().size();
-    long failed = jobDefinitionRepository.countByLoadStatus("FAILED");
-    boolean jarDirAccessible = Path.of(jarDir).toFile().canRead();
+    @Override
+    public Health health() {
+        int loaded = pluginRegistryService.getPlugins().size();
+        long failed = jobDefinitionRepository.countByLoadStatus("FAILED");
+        boolean jarDirAccessible = Path.of(jarDir).toFile().canRead();
 
-    Health.Builder builder =
-        (failed > 0 || !jarDirAccessible) ? Health.down() : Health.up();
+        Health.Builder builder = (failed > 0 || !jarDirAccessible) ? Health.down() : Health.up();
 
-    builder
-        .withDetail("loaded", loaded)
-        .withDetail("failed", failed)
-        .withDetail("jarDirAccessible", jarDirAccessible);
+        builder.withDetail("loaded", loaded)
+                .withDetail("failed", failed)
+                .withDetail("jarDirAccessible", jarDirAccessible);
 
-    return builder.build();
-  }
+        return builder.build();
+    }
 }

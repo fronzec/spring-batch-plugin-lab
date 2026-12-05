@@ -54,13 +54,11 @@ public class JobsManagerService {
         this.pluginMetrics = pluginMetrics;
     }
 
-    public HashMap<String, String> launchAllNonAutoDetectedJobsAsync(
-            LocalDate date, final int runningNumber) {
+    public HashMap<String, String> launchAllNonAutoDetectedJobsAsync(LocalDate date, final int runningNumber) {
         return launchAllNonAutoDetectedJobs(date, runningNumber, false);
     }
 
-    public HashMap<String, String> launchAllNonAutoDetectedJobsSync(
-            LocalDate execDate, final int runningNumber) {
+    public HashMap<String, String> launchAllNonAutoDetectedJobsSync(LocalDate execDate, final int runningNumber) {
         return launchAllNonAutoDetectedJobs(execDate, runningNumber, true);
     }
 
@@ -139,8 +137,7 @@ public class JobsManagerService {
 
         Job theJob = jobRegistry.getJob(request.getJobBeanName());
         if (theJob == null) {
-            launchedJobMetadata.put(
-                    "error", String.format("Job <%s> not found", request.getJobBeanName()));
+            launchedJobMetadata.put("error", String.format("Job <%s> not found", request.getJobBeanName()));
             return launchedJobMetadata;
         }
 
@@ -159,12 +156,9 @@ public class JobsManagerService {
             jobExecParams.put("ATTEMPT_NUMBER", attemptStr != null ? attemptStr : "1");
 
             jobExecParams.forEach(jobParametersBuilder::addString);
-            jobParametersBuilder.addString(
-                    "DESCRIPTION", request.getParams().getOrDefault("DESCRIPTION", ""), false);
+            jobParametersBuilder.addString("DESCRIPTION", request.getParams().getOrDefault("DESCRIPTION", ""), false);
             logger.info(
-                    "Attempt to run job -> {} with params -> {}",
-                    theJob,
-                    JsonUtils.parseObject2Json(jobExecParams));
+                    "Attempt to run job -> {} with params -> {}", theJob, JsonUtils.parseObject2Json(jobExecParams));
             asyncJobLauncher.run(theJob, jobParametersBuilder.toJobParameters());
             launchedJobMetadata.put("result", JsonUtils.parseObject2Json(theJob.toString()));
         } catch (JobExecutionAlreadyRunningException e) {
@@ -199,8 +193,7 @@ public class JobsManagerService {
 
         Job theJob = jobRegistry.getJob(request.getJobBeanName());
         if (theJob == null) {
-            launchedJobMetadata.put(
-                    "error", String.format("Job <%s> not found", request.getJobBeanName()));
+            launchedJobMetadata.put("error", String.format("Job <%s> not found", request.getJobBeanName()));
             return launchedJobMetadata;
         }
 
@@ -220,16 +213,13 @@ public class JobsManagerService {
             jobExecParams.put("ATTEMPT_NUMBER", attemptStr != null ? attemptStr : "1");
 
             jobExecParams.forEach(jobParametersBuilder::addString);
-            jobParametersBuilder.addString(
-                    "DESCRIPTION", request.getParams().getOrDefault("DESCRIPTION", ""), false);
+            jobParametersBuilder.addString("DESCRIPTION", request.getParams().getOrDefault("DESCRIPTION", ""), false);
             logger.info(
                     "Attempt to run job -> {} with identifying params -> {}",
                     theJob,
                     JsonUtils.parseObject2Json(jobExecParams));
             JobExecution run = syncJobLauncher.run(theJob, jobParametersBuilder.toJobParameters());
-            launchedJobMetadata.put(
-                    "parameters",
-                    JsonUtils.parseObject2Json(jobParametersBuilder.toJobParameters()));
+            launchedJobMetadata.put("parameters", JsonUtils.parseObject2Json(jobParametersBuilder.toJobParameters()));
             launchedJobMetadata.put("result", run.getExitStatus().toString());
         } catch (JobExecutionAlreadyRunningException e) {
             logger.error("already running job with the same params", e);
@@ -250,45 +240,31 @@ public class JobsManagerService {
 
     public HashMap<String, String> stopAllJobs() {
         HashMap<String, String> signaledStopped = new HashMap<>();
-        pluginRegistryService
-                .getRegisteredJobNames()
-                .forEach(
-                        name -> {
-                            Set<JobExecution> runningExecutions =
-                                    jobRepository.findRunningJobExecutions(name);
-                            logger.info(
-                                    "Stopping job name -> {} :: running -> {} ",
-                                    name,
-                                    runningExecutions);
-                            runningExecutions.forEach(
-                                    exId -> {
-                                        try {
-                                            syncJobLauncher.stop(exId);
-                                        } catch (JobExecutionNotRunningException e) {
-                                            logger.error("no running", e);
-                                        }
-                                    });
-                            signaledStopped.put(name, runningExecutions.toString());
-                        });
+        pluginRegistryService.getRegisteredJobNames().forEach(name -> {
+            Set<JobExecution> runningExecutions = jobRepository.findRunningJobExecutions(name);
+            logger.info("Stopping job name -> {} :: running -> {} ", name, runningExecutions);
+            runningExecutions.forEach(exId -> {
+                try {
+                    syncJobLauncher.stop(exId);
+                } catch (JobExecutionNotRunningException e) {
+                    logger.error("no running", e);
+                }
+            });
+            signaledStopped.put(name, runningExecutions.toString());
+        });
 
         return signaledStopped;
     }
 
     public HashMap<String, Map<String, String>> getRunning() {
         HashMap<String, Map<String, String>> running = new HashMap<>();
-        pluginRegistryService
-                .getRegisteredJobNames()
-                .forEach(
-                        key -> {
-                            HashMap<String, String> tmp = new HashMap<>();
-                            Set<JobExecution> runningExecutions =
-                                    jobRepository.findRunningJobExecutions(key);
-                            runningExecutions.forEach(
-                                    r -> tmp.put(
-                                            String.valueOf(r.getId()),
-                                            r.getJobParameters().toString()));
-                            running.put(key, tmp);
-                        });
+        pluginRegistryService.getRegisteredJobNames().forEach(key -> {
+            HashMap<String, String> tmp = new HashMap<>();
+            Set<JobExecution> runningExecutions = jobRepository.findRunningJobExecutions(key);
+            runningExecutions.forEach(
+                    r -> tmp.put(String.valueOf(r.getId()), r.getJobParameters().toString()));
+            running.put(key, tmp);
+        });
         return running;
     }
 }

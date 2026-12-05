@@ -27,7 +27,8 @@ public class JpaConfig {
 
     private final Logger logger = LoggerFactory.getLogger(JpaConfig.class);
 
-    @Autowired DataSourcesConfig dataSourcesConfig;
+    @Autowired
+    DataSourcesConfig dataSourcesConfig;
 
     @Bean(name = "dataSource")
     @Profile({"production"})
@@ -43,9 +44,7 @@ public class JpaConfig {
     }
 
     @Bean(name = "dataSource")
-    @ConfigurationProperties(
-            prefix =
-                    "datasources.main") // NOTE for local development we access directly to the keys
+    @ConfigurationProperties(prefix = "datasources.main") // NOTE for local development we access directly to the keys
     public DataSource mainDatasourceDevelopment() {
         logger.info("Using development datasource [main]");
         return DataSourceBuilder.create().type(HikariDataSource.class).build();
@@ -65,8 +64,7 @@ public class JpaConfig {
     }
 
     @Bean
-    public PlatformTransactionManager transactionManager(
-            EntityManagerFactory entityManagerFactory) {
+    public PlatformTransactionManager transactionManager(EntityManagerFactory entityManagerFactory) {
         JpaTransactionManager transactionManager = new JpaTransactionManager();
         transactionManager.setEntityManagerFactory(entityManagerFactory);
         return transactionManager;

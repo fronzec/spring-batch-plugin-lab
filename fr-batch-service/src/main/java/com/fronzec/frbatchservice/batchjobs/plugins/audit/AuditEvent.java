@@ -14,21 +14,17 @@ import java.time.LocalDateTime;
  * @param timestamp when the event occurred
  */
 public record AuditEvent(
-    AuditEventType type,
-    String jobName,
-    String userId,
-    String details,
-    String outcome,
-    LocalDateTime timestamp) {
+        AuditEventType type, String jobName, String userId, String details, String outcome, LocalDateTime timestamp) {
 
-  /** Outcome constants for consistency across all audit call sites. */
-  public static final String SUCCESS = "SUCCESS";
-  public static final String FAILURE = "FAILURE";
+    /** Outcome constants for consistency across all audit call sites. */
+    public static final String SUCCESS = "SUCCESS";
 
-  /** Canonical constructor that normalizes defaults. */
-  public AuditEvent {
-    if (outcome == null || outcome.isBlank()) {
-      outcome = SUCCESS;
+    public static final String FAILURE = "FAILURE";
+
+    /** Canonical constructor that normalizes defaults. */
+    public AuditEvent {
+        if (outcome == null || outcome.isBlank()) {
+            outcome = SUCCESS;
+        }
     }
-  }
 }

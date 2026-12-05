@@ -29,8 +29,7 @@ public class Step2Configuration {
     public Step step2(
             AbstractPaginatedDataItemReader<PersonsEntity> reader,
             Step2PersonProcessor processor,
-            @Qualifier("step2Personv2Writer")
-                    ItemWriter<ProcessIndicatorItemWrapper<PersonsV2Entity>> writer,
+            @Qualifier("step2Personv2Writer") ItemWriter<ProcessIndicatorItemWrapper<PersonsV2Entity>> writer,
             PlatformTransactionManager transactionManager,
             JobRepository jobRepository) {
         return new StepBuilder("job1Step2", jobRepository)

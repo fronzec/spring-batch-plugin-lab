@@ -25,8 +25,7 @@ public class Step2PersonProcessor
      *
      * @param processingDateStr the job parameter "DATE" as an ISO-8601 date string (yyyy-MM-dd); parsed into the processor's LocalDate
      */
-    public Step2PersonProcessor(
-            ApiClient apiClient, @Value("#{jobParameters['DATE']}") String processingDateStr) {
+    public Step2PersonProcessor(ApiClient apiClient, @Value("#{jobParameters['DATE']}") String processingDateStr) {
         this.apiClient = apiClient;
         this.processingDate = LocalDate.parse(processingDateStr);
     }
@@ -40,8 +39,7 @@ public class Step2PersonProcessor
     @Override
     public ProcessIndicatorItemWrapper<PersonsV2Entity> process(PersonsEntity item) {
         DataCalculatedResponse randomValue = apiClient.getRandomValue(item.getId());
-        PersonsV2Entity personsV2Entity =
-                PersonToPersonv2Mapper.fromTo(processingDate, item, randomValue.getValue());
+        PersonsV2Entity personsV2Entity = PersonToPersonv2Mapper.fromTo(processingDate, item, randomValue.getValue());
         return new ProcessIndicatorItemWrapper<>(item.getId(), personsV2Entity);
     }
 }

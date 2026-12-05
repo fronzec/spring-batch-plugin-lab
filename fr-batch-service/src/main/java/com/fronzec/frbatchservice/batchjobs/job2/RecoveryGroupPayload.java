@@ -12,5 +12,4 @@ import java.util.List;
  * <p>Used as the output type of {@link Job2Processor} and input type of {@link Job2Writer} so the
  * writer has direct access to the entity it must update.
  */
-public record RecoveryGroupPayload(
-    DispatchedGroupEntity dispatchedGroup, List<PayloadItemInfo> payloadItems) {}
+public record RecoveryGroupPayload(DispatchedGroupEntity dispatchedGroup, List<PayloadItemInfo> payloadItems) {}

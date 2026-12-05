@@ -58,41 +58,40 @@ public class JarUploadService {
      * Matches names like {@code com.fronzec.plugins.ticketpdf.TicketPdfJobPlugin}.
      * Requires at least one package segment followed by a simple class name.
      */
-    private static final Pattern FQCN =
-        Pattern.compile("([a-zA-Z_$][a-zA-Z0-9_$]*\\.)+[a-zA-Z_$][a-zA-Z0-9_$]*");
+    private static final Pattern FQCN = Pattern.compile("([a-zA-Z_$][a-zA-Z0-9_$]*\\.)+[a-zA-Z_$][a-zA-Z0-9_$]*");
 
-  private final JobDefinitionRepository jobDefinitionRepository;
-  private final Optional<AutoApproveConfig> autoApproveConfig;
-  private final JarSignatureVerifier jarSignatureVerifier;
-  private final AuditService auditService;
-  private final PluginMetrics pluginMetrics;
-  private final boolean signatureStrict;
-  private final String jarDir;
+    private final JobDefinitionRepository jobDefinitionRepository;
+    private final Optional<AutoApproveConfig> autoApproveConfig;
+    private final JarSignatureVerifier jarSignatureVerifier;
+    private final AuditService auditService;
+    private final PluginMetrics pluginMetrics;
+    private final boolean signatureStrict;
+    private final String jarDir;
 
-  /**
-   * A validated replacement JAR stored on disk but not yet referenced by any definition.
-   *
-   * @param path the absolute path of the stored file
-   * @param checksum the SHA-256 checksum computed from the stored file
-   */
-  public record StoredJar(Path path, String checksum) {}
+    /**
+     * A validated replacement JAR stored on disk but not yet referenced by any definition.
+     *
+     * @param path the absolute path of the stored file
+     * @param checksum the SHA-256 checksum computed from the stored file
+     */
+    public record StoredJar(Path path, String checksum) {}
 
-  public JarUploadService(
-      JobDefinitionRepository jobDefinitionRepository,
-      Optional<AutoApproveConfig> autoApproveConfig,
-      JarSignatureVerifier jarSignatureVerifier,
-      AuditService auditService,
-      PluginMetrics pluginMetrics,
-      @Value("${app.plugins.signature.mode:permissive}") String signatureMode,
-      @Value("${fr-batch-service.plugins.jar-dir}") String jarDir) {
-    this.jobDefinitionRepository = jobDefinitionRepository;
-    this.autoApproveConfig = autoApproveConfig;
-    this.jarSignatureVerifier = jarSignatureVerifier;
-    this.auditService = auditService;
-    this.pluginMetrics = pluginMetrics;
-    this.signatureStrict = "strict".equalsIgnoreCase(signatureMode);
-    this.jarDir = jarDir;
-  }
+    public JarUploadService(
+            JobDefinitionRepository jobDefinitionRepository,
+            Optional<AutoApproveConfig> autoApproveConfig,
+            JarSignatureVerifier jarSignatureVerifier,
+            AuditService auditService,
+            PluginMetrics pluginMetrics,
+            @Value("${app.plugins.signature.mode:permissive}") String signatureMode,
+            @Value("${fr-batch-service.plugins.jar-dir}") String jarDir) {
+        this.jobDefinitionRepository = jobDefinitionRepository;
+        this.autoApproveConfig = autoApproveConfig;
+        this.jarSignatureVerifier = jarSignatureVerifier;
+        this.auditService = auditService;
+        this.pluginMetrics = pluginMetrics;
+        this.signatureStrict = "strict".equalsIgnoreCase(signatureMode);
+        this.jarDir = jarDir;
+    }
 
     /**
      * Validates, stores, and registers a new JAR plugin.
@@ -111,79 +110,75 @@ public class JarUploadService {
      * @throws InvalidJarException              if the file fails validation
      * @throws DuplicateJobDefinitionException  if a definition with {@code jobName} already exists
      */
-    public JarUploadResponse uploadJar(
-            MultipartFile file, String jobName, String version, String mainClassName) {
+    public JarUploadResponse uploadJar(MultipartFile file, String jobName, String version, String mainClassName) {
 
         String userId = AuditService.currentUserId();
         try {
 
-        validateJar(file);
-        validateMainClassName(mainClassName);
+            validateJar(file);
+            validateMainClassName(mainClassName);
 
-        checkDuplicate(jobName);
+            checkDuplicate(jobName);
 
-    Path storedPath = storeUniqueFile(file, jobName, version);
+            Path storedPath = storeUniqueFile(file, jobName, version);
 
-    String checksum;
-    try {
-        // Compute the checksum from the persisted file (not the multipart stream) so the
-        // stored digest matches the bytes that load-time integrity verification re-checks.
-        checksum = ChecksumUtil.computeSha256(storedPath);
+            String checksum;
+            try {
+                // Compute the checksum from the persisted file (not the multipart stream) so the
+                // stored digest matches the bytes that load-time integrity verification re-checks.
+                checksum = ChecksumUtil.computeSha256(storedPath);
 
-        verifySignature(storedPath);
-    } catch (RuntimeException e) {
-        // No definition references the file this call stored, so it must not stay on disk.
-        deleteRejectedJar(storedPath, e);
-        throw e;
-    }
+                verifySignature(storedPath);
+            } catch (RuntimeException e) {
+                // No definition references the file this call stored, so it must not stay on disk.
+                deleteRejectedJar(storedPath, e);
+                throw e;
+            }
 
-    JobDefinitionEntity entity;
-    try {
-        entity = persistMetadata(jobName, version, mainClassName, checksum, storedPath);
-    } catch (DuplicateJobDefinitionException e) {
-        // The unique key rejected the insert, so no definition references this file.
-        deleteRejectedJar(storedPath, e);
-        throw e;
-    } catch (RuntimeException e) {
-        // The insert may have committed before the failure surfaced, so the file is kept.
-        log.warn(
-                "Saving definition '{}' failed with an unknown outcome; keeping its JAR, possibly"
-                        + " as an orphan: {}",
-                jobName,
-                storedPath);
-        throw e;
-    }
+            JobDefinitionEntity entity;
+            try {
+                entity = persistMetadata(jobName, version, mainClassName, checksum, storedPath);
+            } catch (DuplicateJobDefinitionException e) {
+                // The unique key rejected the insert, so no definition references this file.
+                deleteRejectedJar(storedPath, e);
+                throw e;
+            } catch (RuntimeException e) {
+                // The insert may have committed before the failure surfaced, so the file is kept.
+                log.warn(
+                        "Saving definition '{}' failed with an unknown outcome; keeping its JAR, possibly"
+                                + " as an orphan: {}",
+                        jobName,
+                        storedPath);
+                throw e;
+            }
 
-        pluginMetrics.incrementUpload();
+            pluginMetrics.incrementUpload();
 
-        autoApproveIfEnabled(entity);
+            autoApproveIfEnabled(entity);
 
-        log.info(
-                "JAR uploaded: job={}, version={}, id={}, checksum={}",
-                jobName, version, entity.getId(), checksum);
+            log.info(
+                    "JAR uploaded: job={}, version={}, id={}, checksum={}", jobName, version, entity.getId(), checksum);
 
-        // ── audit: success ─────────────────────────────────────────────────
-        auditService.logEvent(
-            new AuditEvent(
-                AuditEventType.JAR_UPLOADED,
-                jobName,
-                userId,
-                "uploaded version " + version + " (id=" + entity.getId() + ")",
-                AuditEvent.SUCCESS,
-                LocalDateTime.now()));
+            // ── audit: success ─────────────────────────────────────────────────
+            auditService.logEvent(new AuditEvent(
+                    AuditEventType.JAR_UPLOADED,
+                    jobName,
+                    userId,
+                    "uploaded version " + version + " (id=" + entity.getId() + ")",
+                    AuditEvent.SUCCESS,
+                    LocalDateTime.now()));
 
-        return JarUploadResponse.fromEntity(entity);
+            return JarUploadResponse.fromEntity(entity);
 
         } catch (Exception e) {
-          auditService.logEvent(
-              new AuditEvent(
-                  AuditEventType.JAR_UPLOADED,
-                  jobName,
-                  userId,
-                  "upload failed: " + e.getMessage(),
-                  AuditEvent.FAILURE,
-                  LocalDateTime.now()));
-          throw e;
+            auditService.logEvent(new AuditEvent(
+                    AuditEventType.JAR_UPLOADED,
+                    jobName,
+                    userId,
+                    "upload failed: " + e.getMessage(),
+                    AuditEvent.FAILURE,
+                    LocalDateTime.now()));
+            throw e;
         }
     }
 
@@ -207,8 +202,7 @@ public class JarUploadService {
      * @return the stored file and its checksum
      * @throws InvalidJarException if the file fails validation
      */
-    public StoredJar storeReplacementJar(
-            MultipartFile file, String jobName, String version, String mainClassName) {
+    public StoredJar storeReplacementJar(MultipartFile file, String jobName, String version, String mainClassName) {
         validateJar(file);
         validateMainClassName(mainClassName);
 
@@ -270,10 +264,9 @@ public class JarUploadService {
 
         byte[] header = readHeader(file, 4);
         if (!Arrays.equals(header, ZIP_MAGIC)) {
-            throw new InvalidJarException(
-                    "File is not a valid JAR — missing ZIP/PK magic bytes. "
-                            + "Expected 0x504B0304, got: "
-                            + HexFormat.of().formatHex(header));
+            throw new InvalidJarException("File is not a valid JAR — missing ZIP/PK magic bytes. "
+                    + "Expected 0x504B0304, got: "
+                    + HexFormat.of().formatHex(header));
         }
     }
 
@@ -293,8 +286,7 @@ public class JarUploadService {
             throw new InvalidJarException("mainClassName must not be blank");
         }
         if (!FQCN.matcher(mainClassName).matches()) {
-            throw new InvalidJarException(
-                "mainClassName must be a fully-qualified Java class name "
+            throw new InvalidJarException("mainClassName must be a fully-qualified Java class name "
                     + "(e.g. com.example.MyClass): " + mainClassName);
         }
     }
@@ -331,9 +323,7 @@ public class JarUploadService {
                 throw new InvalidJarException(
                         "JAR signature verification failed in strict mode: " + String.join("; ", warnings));
             }
-            log.warn(
-                    "JAR signature verification issues (permissive mode — JAR allowed): {}",
-                    warnings);
+            log.warn("JAR signature verification issues (permissive mode — JAR allowed): {}", warnings);
         }
     }
 
@@ -356,7 +346,7 @@ public class JarUploadService {
         }
     }
 
-  // ─── duplicate detection ──────────────────────────────────────────────────
+    // ─── duplicate detection ──────────────────────────────────────────────────
 
     /**
      * Fast-fail hint only. The definitive duplicate guard is the database
@@ -365,8 +355,7 @@ public class JarUploadService {
      */
     private void checkDuplicate(String jobName) {
         if (jobDefinitionRepository.findByJobName(jobName).isPresent()) {
-            throw new DuplicateJobDefinitionException(
-                    "A job definition with name '" + jobName + "' already exists");
+            throw new DuplicateJobDefinitionException("A job definition with name '" + jobName + "' already exists");
         }
     }
 
@@ -394,9 +383,8 @@ public class JarUploadService {
 
         // Defence-in-depth: verify the resolved path is still under jarDir
         if (!target.normalize().startsWith(dir.normalize())) {
-            throw new InvalidJarException(
-                    "Job name or version would escape the storage directory: "
-                            + "jobName=" + jobName + ", version=" + version);
+            throw new InvalidJarException("Job name or version would escape the storage directory: " + "jobName="
+                    + jobName + ", version=" + version);
         }
 
         try {
@@ -426,8 +414,7 @@ public class JarUploadService {
         }
         if (!SAFE_NAME.matcher(value).matches()) {
             throw new InvalidJarException(
-                    "Job name and version must contain only alphanumeric, dot, dash, or underscore: "
-                            + value);
+                    "Job name and version must contain only alphanumeric, dot, dash, or underscore: " + value);
         }
         return value;
     }
@@ -460,8 +447,7 @@ public class JarUploadService {
         try {
             return jobDefinitionRepository.save(entity);
         } catch (DataIntegrityViolationException e) {
-            throw new DuplicateJobDefinitionException(
-                    "A job definition with name '" + jobName + "' already exists", e);
+            throw new DuplicateJobDefinitionException("A job definition with name '" + jobName + "' already exists", e);
         }
     }
 }

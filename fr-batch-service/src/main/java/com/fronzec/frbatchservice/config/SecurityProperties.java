@@ -22,47 +22,47 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("app.security")
 public class SecurityProperties {
 
-  /** Username for the admin role (PLUGIN_ADMIN). Defaults to {@code "admin"}. */
-  private String adminUser = "admin";
+    /** Username for the admin role (PLUGIN_ADMIN). Defaults to {@code "admin"}. */
+    private String adminUser = "admin";
 
-  /** Password for the admin user. No default — supplied per active profile (fail-safe if absent). */
-  private String adminPassword;
+    /** Password for the admin user. No default — supplied per active profile (fail-safe if absent). */
+    private String adminPassword;
 
-  /** Username for the viewer role (PLUGIN_VIEWER). Defaults to {@code "viewer"}. */
-  private String viewerUser = "viewer";
+    /** Username for the viewer role (PLUGIN_VIEWER). Defaults to {@code "viewer"}. */
+    private String viewerUser = "viewer";
 
-  /** Password for the viewer user. No default — supplied per active profile (fail-safe if absent). */
-  private String viewerPassword;
+    /** Password for the viewer user. No default — supplied per active profile (fail-safe if absent). */
+    private String viewerPassword;
 
-  public String getAdminUser() {
-    return adminUser;
-  }
+    public String getAdminUser() {
+        return adminUser;
+    }
 
-  public void setAdminUser(String adminUser) {
-    this.adminUser = adminUser;
-  }
+    public void setAdminUser(String adminUser) {
+        this.adminUser = adminUser;
+    }
 
-  public String getAdminPassword() {
-    return adminPassword;
-  }
+    public String getAdminPassword() {
+        return adminPassword;
+    }
 
-  public void setAdminPassword(String adminPassword) {
-    this.adminPassword = adminPassword;
-  }
+    public void setAdminPassword(String adminPassword) {
+        this.adminPassword = adminPassword;
+    }
 
-  public String getViewerUser() {
-    return viewerUser;
-  }
+    public String getViewerUser() {
+        return viewerUser;
+    }
 
-  public void setViewerUser(String viewerUser) {
-    this.viewerUser = viewerUser;
-  }
+    public void setViewerUser(String viewerUser) {
+        this.viewerUser = viewerUser;
+    }
 
-  public String getViewerPassword() {
-    return viewerPassword;
-  }
+    public String getViewerPassword() {
+        return viewerPassword;
+    }
 
-  public void setViewerPassword(String viewerPassword) {
-    this.viewerPassword = viewerPassword;
-  }
+    public void setViewerPassword(String viewerPassword) {
+        this.viewerPassword = viewerPassword;
+    }
 }

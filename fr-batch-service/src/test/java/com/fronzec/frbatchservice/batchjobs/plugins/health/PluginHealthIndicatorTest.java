@@ -20,107 +20,105 @@ import org.springframework.boot.health.contributor.Status;
 @ExtendWith(MockitoExtension.class)
 class PluginHealthIndicatorTest {
 
-  @Mock private PluginRegistryService pluginRegistryService;
-  @Mock private JobDefinitionRepository jobDefinitionRepository;
+    @Mock
+    private PluginRegistryService pluginRegistryService;
 
-  @TempDir java.nio.file.Path tempDir;
+    @Mock
+    private JobDefinitionRepository jobDefinitionRepository;
 
-  private String validJarDir;
+    @TempDir
+    java.nio.file.Path tempDir;
 
-  @BeforeEach
-  void setUp() {
-    validJarDir = tempDir.toString();
-  }
+    private String validJarDir;
 
-  @Test
-  void health_isUp_whenNoFailuresAndDirAccessible() {
-    when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
-    when(pluginRegistryService.getPlugins()).thenReturn(List.of());
+    @BeforeEach
+    void setUp() {
+        validJarDir = tempDir.toString();
+    }
 
-    PluginHealthIndicator indicator =
-        new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
+    @Test
+    void health_isUp_whenNoFailuresAndDirAccessible() {
+        when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
+        when(pluginRegistryService.getPlugins()).thenReturn(List.of());
 
-    Health health = indicator.health();
-    assertEquals(Status.UP, health.getStatus());
-    assertEquals(0, health.getDetails().get("loaded"));
-    assertEquals(0L, health.getDetails().get("failed"));
-    assertEquals(true, health.getDetails().get("jarDirAccessible"));
-  }
+        PluginHealthIndicator indicator =
+                new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
 
-  @Test
-  void health_isUp_whenPluginsLoadedAndNoFailures() {
-    BatchJobPlugin mockPlugin = org.mockito.Mockito.mock(BatchJobPlugin.class);
-    when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
-    when(pluginRegistryService.getPlugins()).thenReturn(List.of(mockPlugin));
+        Health health = indicator.health();
+        assertEquals(Status.UP, health.getStatus());
+        assertEquals(0, health.getDetails().get("loaded"));
+        assertEquals(0L, health.getDetails().get("failed"));
+        assertEquals(true, health.getDetails().get("jarDirAccessible"));
+    }
 
-    PluginHealthIndicator indicator =
-        new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
+    @Test
+    void health_isUp_whenPluginsLoadedAndNoFailures() {
+        BatchJobPlugin mockPlugin = org.mockito.Mockito.mock(BatchJobPlugin.class);
+        when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
+        when(pluginRegistryService.getPlugins()).thenReturn(List.of(mockPlugin));
 
-    Health health = indicator.health();
-    assertEquals(Status.UP, health.getStatus());
-    assertEquals(1, health.getDetails().get("loaded"));
-    assertEquals(0L, health.getDetails().get("failed"));
-  }
+        PluginHealthIndicator indicator =
+                new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
 
-  @Test
-  void health_isDown_whenFailedDefinitionsExist() {
-    when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(3L);
-    when(pluginRegistryService.getPlugins()).thenReturn(List.of());
+        Health health = indicator.health();
+        assertEquals(Status.UP, health.getStatus());
+        assertEquals(1, health.getDetails().get("loaded"));
+        assertEquals(0L, health.getDetails().get("failed"));
+    }
 
-    PluginHealthIndicator indicator =
-        new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
+    @Test
+    void health_isDown_whenFailedDefinitionsExist() {
+        when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(3L);
+        when(pluginRegistryService.getPlugins()).thenReturn(List.of());
 
-    Health health = indicator.health();
-    assertEquals(Status.DOWN, health.getStatus());
-    assertEquals(3L, health.getDetails().get("failed"));
-  }
+        PluginHealthIndicator indicator =
+                new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
 
-  @Test
-  void health_isDown_whenJarDirNotAccessible() {
-    when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
-    when(pluginRegistryService.getPlugins()).thenReturn(List.of());
+        Health health = indicator.health();
+        assertEquals(Status.DOWN, health.getStatus());
+        assertEquals(3L, health.getDetails().get("failed"));
+    }
 
-    PluginHealthIndicator indicator =
-        new PluginHealthIndicator(
-            pluginRegistryService,
-            jobDefinitionRepository,
-            "/nonexistent/path/should/not/exist/for/test");
+    @Test
+    void health_isDown_whenJarDirNotAccessible() {
+        when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
+        when(pluginRegistryService.getPlugins()).thenReturn(List.of());
 
-    Health health = indicator.health();
-    assertEquals(Status.DOWN, health.getStatus());
-    assertEquals(false, health.getDetails().get("jarDirAccessible"));
-  }
+        PluginHealthIndicator indicator = new PluginHealthIndicator(
+                pluginRegistryService, jobDefinitionRepository, "/nonexistent/path/should/not/exist/for/test");
 
-  @Test
-  void health_isDown_whenBothFailuresAndDirInaccessible() {
-    when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(1L);
-    when(pluginRegistryService.getPlugins()).thenReturn(List.of());
+        Health health = indicator.health();
+        assertEquals(Status.DOWN, health.getStatus());
+        assertEquals(false, health.getDetails().get("jarDirAccessible"));
+    }
 
-    PluginHealthIndicator indicator =
-        new PluginHealthIndicator(
-            pluginRegistryService,
-            jobDefinitionRepository,
-            "/nonexistent/path/should/not/exist/for/test");
+    @Test
+    void health_isDown_whenBothFailuresAndDirInaccessible() {
+        when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(1L);
+        when(pluginRegistryService.getPlugins()).thenReturn(List.of());
 
-    Health health = indicator.health();
-    assertEquals(Status.DOWN, health.getStatus());
-    assertEquals(1L, health.getDetails().get("failed"));
-    assertEquals(false, health.getDetails().get("jarDirAccessible"));
-  }
+        PluginHealthIndicator indicator = new PluginHealthIndicator(
+                pluginRegistryService, jobDefinitionRepository, "/nonexistent/path/should/not/exist/for/test");
 
-  @Test
-  void health_detailsContainAllKeys() {
-    when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
-    when(pluginRegistryService.getPlugins()).thenReturn(List.of());
+        Health health = indicator.health();
+        assertEquals(Status.DOWN, health.getStatus());
+        assertEquals(1L, health.getDetails().get("failed"));
+        assertEquals(false, health.getDetails().get("jarDirAccessible"));
+    }
 
-    PluginHealthIndicator indicator =
-        new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
+    @Test
+    void health_detailsContainAllKeys() {
+        when(jobDefinitionRepository.countByLoadStatus("FAILED")).thenReturn(0L);
+        when(pluginRegistryService.getPlugins()).thenReturn(List.of());
 
-    Health health = indicator.health();
-    assertNotNull(health);
-    assertEquals(3, health.getDetails().size());
-    assertEquals(true, health.getDetails().containsKey("loaded"));
-    assertEquals(true, health.getDetails().containsKey("failed"));
-    assertEquals(true, health.getDetails().containsKey("jarDirAccessible"));
-  }
+        PluginHealthIndicator indicator =
+                new PluginHealthIndicator(pluginRegistryService, jobDefinitionRepository, validJarDir);
+
+        Health health = indicator.health();
+        assertNotNull(health);
+        assertEquals(3, health.getDetails().size());
+        assertEquals(true, health.getDetails().containsKey("loaded"));
+        assertEquals(true, health.getDetails().containsKey("failed"));
+        assertEquals(true, health.getDetails().containsKey("jarDirAccessible"));
+    }
 }

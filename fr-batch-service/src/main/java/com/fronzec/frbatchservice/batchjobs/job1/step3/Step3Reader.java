@@ -66,8 +66,7 @@ public class Step3Reader {
         SqlPagingQueryProviderFactoryBean provider = new SqlPagingQueryProviderFactoryBean();
         provider.setDataSource(dataSource);
         provider.setSelectClause(
-                "select id, first_name, last_name, email, profession, salary, uuid_v4, created_at,"
-                        + " updated_at");
+                "select id, first_name, last_name, email, profession, salary, uuid_v4, created_at," + " updated_at");
         provider.setFromClause("from persons_v2");
         // H2 2.4.x rejects parameterized IS ? — use literal IS NULL
         provider.setWhereClause("where fk_dispatched_group_id IS NULL");

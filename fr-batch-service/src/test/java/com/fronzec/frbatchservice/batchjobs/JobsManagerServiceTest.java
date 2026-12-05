@@ -37,19 +37,28 @@ public class JobsManagerServiceTest {
 
     private JobsManagerService jobsManagerService;
 
-    @Mock private JobOperator jobOperator;
-    @Mock private JobRegistry jobRegistry;
-    @Mock private PluginRegistryService pluginRegistryService;
-    @Mock private PluginMetrics pluginMetrics;
-    @Mock private BatchJobPlugin plugin;
-    @Mock private Job job;
+    @Mock
+    private JobOperator jobOperator;
+
+    @Mock
+    private JobRegistry jobRegistry;
+
+    @Mock
+    private PluginRegistryService pluginRegistryService;
+
+    @Mock
+    private PluginMetrics pluginMetrics;
+
+    @Mock
+    private BatchJobPlugin plugin;
+
+    @Mock
+    private Job job;
 
     @BeforeEach
     void setUp() {
-        jobsManagerService =
-                new JobsManagerService(
-                    jobOperator, jobOperator, jobRegistry, pluginRegistryService, null,
-                    pluginMetrics);
+        jobsManagerService = new JobsManagerService(
+                jobOperator, jobOperator, jobRegistry, pluginRegistryService, null, pluginMetrics);
     }
 
     @Test
@@ -68,13 +77,9 @@ public class JobsManagerServiceTest {
 
         when(jobOperator.run(any(Job.class), any(JobParameters.class)))
                 .thenReturn(
-                        new JobExecution(
-                                1L,
-                                new JobInstance(1L, "TestJob"),
-                                jobParametersBuilder.toJobParameters()));
+                        new JobExecution(1L, new JobInstance(1L, "TestJob"), jobParametersBuilder.toJobParameters()));
 
-        HashMap<String, String> result =
-                jobsManagerService.launchAllNonAutoDetectedJobsAsync(date, runningNumber);
+        HashMap<String, String> result = jobsManagerService.launchAllNonAutoDetectedJobsAsync(date, runningNumber);
 
         verify(jobOperator).run(any(Job.class), any(JobParameters.class));
         assertEquals(1, result.size());
@@ -94,8 +99,7 @@ public class JobsManagerServiceTest {
         when(jobOperator.run(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new JobExecutionAlreadyRunningException("Job is already running"));
 
-        HashMap<String, String> result =
-                jobsManagerService.launchAllNonAutoDetectedJobsAsync(date, runningNumber);
+        HashMap<String, String> result = jobsManagerService.launchAllNonAutoDetectedJobsAsync(date, runningNumber);
 
         verify(jobOperator).run(any(Job.class), any(JobParameters.class));
         assertEquals(1, result.size());

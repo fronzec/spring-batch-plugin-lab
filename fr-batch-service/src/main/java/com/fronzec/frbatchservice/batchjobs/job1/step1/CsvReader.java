@@ -28,12 +28,11 @@ public class CsvReader {
                 .resource(new ClassPathResource("sample-persons-1k.csv"))
                 .delimited()
                 .names("firstName", "lastName", "email", "profession")
-                .fieldSetMapper(
-                        new BeanWrapperFieldSetMapper<>() {
-                            {
-                                setTargetType(Person.class);
-                            }
-                        })
+                .fieldSetMapper(new BeanWrapperFieldSetMapper<>() {
+                    {
+                        setTargetType(Person.class);
+                    }
+                })
                 .build();
     }
 }

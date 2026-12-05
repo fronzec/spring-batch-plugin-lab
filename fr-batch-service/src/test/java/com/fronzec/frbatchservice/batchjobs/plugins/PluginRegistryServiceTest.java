@@ -43,12 +43,23 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ExtendWith(MockitoExtension.class)
 class PluginRegistryServiceTest {
 
-    @Mock private JobRegistry jobRegistry;
-    @Mock private JobRepository jobRepository;
-    @Mock private PlatformTransactionManager transactionManager;
-    @Mock private ApplicationContext applicationContext;
-    @Mock private JobDefinitionRepository jobDefinitionRepository;
-    @Mock private JobExecutionAuditListener auditListener;
+    @Mock
+    private JobRegistry jobRegistry;
+
+    @Mock
+    private JobRepository jobRepository;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
+    @Mock
+    private ApplicationContext applicationContext;
+
+    @Mock
+    private JobDefinitionRepository jobDefinitionRepository;
+
+    @Mock
+    private JobExecutionAuditListener auditListener;
 
     private BatchJobPlugin stubPlugin(String jobName, Job producedJob) {
         BatchJobPlugin plugin = mock(BatchJobPlugin.class);
@@ -70,8 +81,13 @@ class PluginRegistryServiceTest {
         BatchJobPlugin plugin = stubPlugin("job1", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(plugin), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(plugin),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
         service.registerAll();
 
         assertEquals(1, service.getPlugins().size());
@@ -92,11 +108,15 @@ class PluginRegistryServiceTest {
         // pluginB.configureJob() is NOT called — duplicate check fires first
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(pluginA, pluginB), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(pluginA, pluginB),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
-        PluginRegistrationException ex = assertThrows(
-                PluginRegistrationException.class, service::registerAll);
+        PluginRegistrationException ex = assertThrows(PluginRegistrationException.class, service::registerAll);
 
         String message = ex.getMessage();
         assertTrue(message.contains("duplicateJob"), "message should contain the conflicting job name");
@@ -115,16 +135,18 @@ class PluginRegistryServiceTest {
         when(plugin.configureJob(any(), any(), any())).thenThrow(cause);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(plugin), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(plugin),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
-        PluginRegistrationException ex = assertThrows(
-                PluginRegistrationException.class, service::registerAll);
+        PluginRegistrationException ex = assertThrows(PluginRegistrationException.class, service::registerAll);
 
         String message = ex.getMessage();
-        assertTrue(
-                message.contains(plugin.getClass().getName()),
-                "message should contain the plugin class name");
+        assertTrue(message.contains(plugin.getClass().getName()), "message should contain the plugin class name");
         assertEquals(cause, ex.getCause(), "cause should be the original exception");
     }
 
@@ -136,8 +158,13 @@ class PluginRegistryServiceTest {
         BatchJobPlugin plugin = stubPlugin("dynamicJob", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
         service.registerDynamicPlugin(plugin);
 
@@ -152,15 +179,18 @@ class PluginRegistryServiceTest {
         BatchJobPlugin plugin = stubPlugin("dynamicJob", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
         service.registerDynamicPlugin(plugin);
 
         assertEquals("CLASSPATH", service.getPluginBySource("dynamicJob"));
-        assertThrows(
-                NoSuchFieldException.class,
-                () -> PluginRegistryService.class.getDeclaredField("classloaderRefs"));
+        assertThrows(NoSuchFieldException.class, () -> PluginRegistryService.class.getDeclaredField("classloaderRefs"));
     }
 
     @Test
@@ -171,17 +201,20 @@ class PluginRegistryServiceTest {
         when(plugin2.getJobName()).thenReturn("dynamicJob");
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
         service.registerDynamicPlugin(plugin1);
 
-        PluginRegistrationException ex = assertThrows(
-                PluginRegistrationException.class,
-                () -> service.registerDynamicPlugin(plugin2));
+        PluginRegistrationException ex =
+                assertThrows(PluginRegistrationException.class, () -> service.registerDynamicPlugin(plugin2));
 
-        assertTrue(ex.getMessage().contains("dynamicJob"),
-                "message should contain the conflicting job name");
+        assertTrue(ex.getMessage().contains("dynamicJob"), "message should contain the conflicting job name");
     }
 
     @Test
@@ -190,8 +223,13 @@ class PluginRegistryServiceTest {
         BatchJobPlugin plugin = stubPlugin("dynamicJob", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
         service.registerDynamicPlugin(plugin);
         service.unregisterDynamicPlugin("dynamicJob");
@@ -207,8 +245,13 @@ class PluginRegistryServiceTest {
         BatchJobPlugin plugin = stubPlugin("dynamicJob", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
         service.registerDynamicPlugin(plugin);
         RuntimeException failure = new RuntimeException("registry unavailable");
@@ -225,8 +268,13 @@ class PluginRegistryServiceTest {
     @Test
     void unregisterDynamicPlugin_unknownName_logsWarning() throws Exception {
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
         // Should not throw — just logs a warning
         service.unregisterDynamicPlugin("nonexistent");
@@ -238,8 +286,13 @@ class PluginRegistryServiceTest {
     @Test
     void getPluginBySource_returnsNullForUnknownJob() throws Exception {
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
 
         assertNull(service.getPluginBySource("nonexistent"));
     }
@@ -247,8 +300,7 @@ class PluginRegistryServiceTest {
     // ── Execution audit listener wiring (#111) ─────────────────────────────
 
     /** Builds a real {@link SimpleJob} that already carries a plugin-provided listener. */
-    private SimpleJob realJobWithExistingListener(String name, JobExecutionListener existing)
-            throws Exception {
+    private SimpleJob realJobWithExistingListener(String name, JobExecutionListener existing) throws Exception {
         SimpleJob job = new SimpleJob(name);
         job.setJobRepository(jobRepository);
         job.registerJobExecutionListener(existing);
@@ -257,10 +309,8 @@ class PluginRegistryServiceTest {
     }
 
     /** Runs the job once and verifies both listeners saw the full lifecycle, existing one first. */
-    private void assertBothListenersInvoked(SimpleJob job, JobExecutionListener existing)
-            throws Exception {
-        JobExecution execution =
-                new JobExecution(1L, new JobInstance(1L, job.getName()), new JobParameters());
+    private void assertBothListenersInvoked(SimpleJob job, JobExecutionListener existing) throws Exception {
+        JobExecution execution = new JobExecution(1L, new JobInstance(1L, job.getName()), new JobParameters());
         job.execute(execution);
 
         InOrder order = inOrder(existing, auditListener);
@@ -277,8 +327,13 @@ class PluginRegistryServiceTest {
         BatchJobPlugin plugin = stubPlugin("job1", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(plugin), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(plugin),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
         service.registerAll();
 
         verify(jobRegistry).register(job);
@@ -292,8 +347,13 @@ class PluginRegistryServiceTest {
         BatchJobPlugin plugin = stubPlugin("dynamicJob", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
         service.registerDynamicPlugin(plugin);
 
         verify(jobRegistry).register(job);
@@ -301,15 +361,19 @@ class PluginRegistryServiceTest {
     }
 
     @Test
-    void registerDynamicPlugin_reRegisteringTheSameJobInstance_attachesAuditListenerOnce()
-            throws Exception {
+    void registerDynamicPlugin_reRegisteringTheSameJobInstance_attachesAuditListenerOnce() throws Exception {
         JobExecutionListener existing = mock(JobExecutionListener.class);
         SimpleJob job = realJobWithExistingListener("dynamicJob", existing);
         BatchJobPlugin plugin = stubPlugin("dynamicJob", job);
 
         PluginRegistryService service = new PluginRegistryService(
-                List.of(), jobRegistry, jobRepository, transactionManager,
-                applicationContext, jobDefinitionRepository, auditListener);
+                List.of(),
+                jobRegistry,
+                jobRepository,
+                transactionManager,
+                applicationContext,
+                jobDefinitionRepository,
+                auditListener);
         service.registerDynamicPlugin(plugin);
         service.unregisterDynamicPlugin("dynamicJob");
         service.registerDynamicPlugin(plugin);
@@ -329,8 +393,13 @@ class PluginRegistryServiceTest {
 
         try {
             PluginRegistryService service = new PluginRegistryService(
-                    List.of(), jobRegistry, jobRepository, transactionManager,
-                    applicationContext, jobDefinitionRepository, auditListener);
+                    List.of(),
+                    jobRegistry,
+                    jobRepository,
+                    transactionManager,
+                    applicationContext,
+                    jobDefinitionRepository,
+                    auditListener);
             service.registerDynamicPlugin(plugin);
 
             verify(jobRegistry).register(job);
@@ -339,7 +408,8 @@ class PluginRegistryServiceTest {
                     appender.list.stream()
                             .anyMatch(event -> event.getLevel() == Level.WARN
                                     && event.getFormattedMessage().contains("customJob")
-                                    && event.getFormattedMessage().contains(job.getClass().getName())),
+                                    && event.getFormattedMessage()
+                                            .contains(job.getClass().getName())),
                     "a WARN naming the job and its class should be logged");
         } finally {
             logger.detachAppender(appender);
@@ -357,8 +427,13 @@ class PluginRegistryServiceTest {
 
         try {
             PluginRegistryService service = new PluginRegistryService(
-                    List.of(plugin), jobRegistry, jobRepository, transactionManager,
-                    applicationContext, jobDefinitionRepository, auditListener);
+                    List.of(plugin),
+                    jobRegistry,
+                    jobRepository,
+                    transactionManager,
+                    applicationContext,
+                    jobDefinitionRepository,
+                    auditListener);
             service.registerAll();
 
             verify(jobRegistry).register(job);
@@ -368,7 +443,8 @@ class PluginRegistryServiceTest {
                     appender.list.stream()
                             .anyMatch(event -> event.getLevel() == Level.WARN
                                     && event.getFormattedMessage().contains("staticCustomJob")
-                                    && event.getFormattedMessage().contains(job.getClass().getName())),
+                                    && event.getFormattedMessage()
+                                            .contains(job.getClass().getName())),
                     "a WARN naming the job and its class should be logged");
         } finally {
             logger.detachAppender(appender);

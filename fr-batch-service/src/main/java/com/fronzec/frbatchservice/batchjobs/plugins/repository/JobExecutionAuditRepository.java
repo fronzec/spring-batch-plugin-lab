@@ -5,8 +5,7 @@ import com.fronzec.frbatchservice.batchjobs.plugins.entity.JobExecutionAuditEnti
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface JobExecutionAuditRepository
-        extends JpaRepository<JobExecutionAuditEntity, Long> {
+public interface JobExecutionAuditRepository extends JpaRepository<JobExecutionAuditEntity, Long> {
 
     List<JobExecutionAuditEntity> findByJobDefinitionId(long jobDefinitionId);
 

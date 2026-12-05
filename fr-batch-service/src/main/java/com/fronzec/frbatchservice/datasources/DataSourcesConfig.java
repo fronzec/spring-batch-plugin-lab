@@ -27,9 +27,7 @@ public class DataSourcesConfig {
     public DataSource buildDatasource(DatasourceConfigNode config, String host, String password) {
         HikariDataSource dataSource =
                 DataSourceBuilder.create().type(HikariDataSource.class).build();
-        dataSource.setJdbcUrl(
-                String.format(
-                        "jdbc:mysql://%s/%s?%s", host, config.dbName(), config.connectionParams()));
+        dataSource.setJdbcUrl(String.format("jdbc:mysql://%s/%s?%s", host, config.dbName(), config.connectionParams()));
         dataSource.setUsername(config.username());
         dataSource.setPassword(password);
         dataSource.setDriverClassName(config.driverClassName());

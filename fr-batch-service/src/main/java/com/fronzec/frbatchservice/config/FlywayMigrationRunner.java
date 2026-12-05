@@ -20,24 +20,23 @@ import org.springframework.stereotype.Component;
 @Profile("local")
 class FlywayMigrationRunner implements InitializingBean {
 
-  private static final Logger log = LoggerFactory.getLogger(FlywayMigrationRunner.class);
+    private static final Logger log = LoggerFactory.getLogger(FlywayMigrationRunner.class);
 
-  private final DataSource dataSource;
+    private final DataSource dataSource;
 
-  FlywayMigrationRunner(DataSource dataSource) {
-    this.dataSource = dataSource;
-  }
+    FlywayMigrationRunner(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
-  @Override
-  public void afterPropertiesSet() {
-    log.info("Running Flyway migrations...");
-    Flyway flyway =
-        Flyway.configure()
-            .dataSource(dataSource)
-            .locations("classpath:db/migration")
-            .baselineOnMigrate(true)
-            .load();
-    int applied = flyway.migrate().migrationsExecuted;
-    log.info("Flyway migration complete — {} migration(s) applied", applied);
-  }
+    @Override
+    public void afterPropertiesSet() {
+        log.info("Running Flyway migrations...");
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .baselineOnMigrate(true)
+                .load();
+        int applied = flyway.migrate().migrationsExecuted;
+        log.info("Flyway migration complete — {} migration(s) applied", applied);
+    }
 }

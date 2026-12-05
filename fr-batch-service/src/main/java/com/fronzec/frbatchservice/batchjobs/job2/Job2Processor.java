@@ -23,36 +23,26 @@ import org.springframework.stereotype.Component;
 @StepScope
 public class Job2Processor implements ItemProcessor<DispatchedGroupEntity, RecoveryGroupPayload> {
 
-  private static final Logger logger = LoggerFactory.getLogger(Job2Processor.class);
+    private static final Logger logger = LoggerFactory.getLogger(Job2Processor.class);
 
-  private final PersonV2Repository personV2Repository;
+    private final PersonV2Repository personV2Repository;
 
-  public Job2Processor(PersonV2Repository personV2Repository) {
-    this.personV2Repository = personV2Repository;
-  }
+    public Job2Processor(PersonV2Repository personV2Repository) {
+        this.personV2Repository = personV2Repository;
+    }
 
-  @Override
-  public RecoveryGroupPayload process(DispatchedGroupEntity item) {
-    List<PersonsV2Entity> persons =
-        personV2Repository.findByFkDispatchedGroupId(item.getId());
+    @Override
+    public RecoveryGroupPayload process(DispatchedGroupEntity item) {
+        List<PersonsV2Entity> persons = personV2Repository.findByFkDispatchedGroupId(item.getId());
 
-    List<PayloadItemInfo> payloadItems =
-        persons.stream()
-            .map(
-                p ->
-                    new PayloadItemInfo(
-                        p.getUuidV4(),
-                        p.getFirstName(),
-                        p.getLastName(),
-                        p.getEmail(),
-                        p.getProfession()))
-            .toList();
+        List<PayloadItemInfo> payloadItems = persons.stream()
+                .map(p -> new PayloadItemInfo(
+                        p.getUuidV4(), p.getFirstName(), p.getLastName(), p.getEmail(), p.getProfession()))
+                .toList();
 
-    logger.debug(
-        "Built recovery payload for dispatchedGroupId={} with {} items",
-        item.getId(),
-        payloadItems.size());
+        logger.debug(
+                "Built recovery payload for dispatchedGroupId={} with {} items", item.getId(), payloadItems.size());
 
-    return new RecoveryGroupPayload(item, payloadItems);
-  }
+        return new RecoveryGroupPayload(item, payloadItems);
+    }
 }
