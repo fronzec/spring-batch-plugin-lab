@@ -11,7 +11,6 @@ import java.util.Comparator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** Verifies SHA-256 computation consistency for {@link ChecksumUtil}. */
 class ChecksumUtilTest {
