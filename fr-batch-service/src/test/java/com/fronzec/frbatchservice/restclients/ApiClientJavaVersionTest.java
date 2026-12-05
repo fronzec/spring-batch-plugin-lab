@@ -28,7 +28,8 @@ import org.springframework.web.client.RestTemplate;
 @ExtendWith(MockitoExtension.class)
 public class ApiClientJavaVersionTest {
 
-    @Mock private RestTemplate restTemplate;
+    @Mock
+    private RestTemplate restTemplate;
 
     private ApiClient apiClient;
 
@@ -37,18 +38,12 @@ public class ApiClientJavaVersionTest {
         String batchServiceHost = "http://batchservice.com";
         String batchServiceDispatchPath = "/dispatch";
         String getRandomValuePath = "/calculate";
-        this.apiClient =
-                new ApiClient(
-                        restTemplate,
-                        batchServiceHost,
-                        batchServiceDispatchPath,
-                        getRandomValuePath);
+        this.apiClient = new ApiClient(restTemplate, batchServiceHost, batchServiceDispatchPath, getRandomValuePath);
     }
 
     @Test
     public void testSendBatch_Success() {
-        BatchItemsPayload payload =
-                new BatchItemsPayload(); // Crea el objeto BatchItemsPayload según corresponda
+        BatchItemsPayload payload = new BatchItemsPayload(); // Crea el objeto BatchItemsPayload según corresponda
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -63,14 +58,12 @@ public class ApiClientJavaVersionTest {
         boolean result = apiClient.sendBatch(payload);
 
         assertTrue(result);
-        verify(restTemplate, times(1))
-                .postForEntity(anyString(), any(HttpEntity.class), eq(Object.class));
+        verify(restTemplate, times(1)).postForEntity(anyString(), any(HttpEntity.class), eq(Object.class));
     }
 
     @Test
     public void testSendBatch_Failure() {
-        BatchItemsPayload payload =
-                new BatchItemsPayload(); // Crea el objeto BatchItemsPayload según corresponda
+        BatchItemsPayload payload = new BatchItemsPayload(); // Crea el objeto BatchItemsPayload según corresponda
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -85,8 +78,7 @@ public class ApiClientJavaVersionTest {
         boolean result = apiClient.sendBatch(payload);
 
         assertFalse(result);
-        verify(restTemplate, times(1))
-                .postForEntity(anyString(), any(HttpEntity.class), eq(Object.class));
+        verify(restTemplate, times(1)).postForEntity(anyString(), any(HttpEntity.class), eq(Object.class));
     }
 
     @Test
@@ -95,8 +87,7 @@ public class ApiClientJavaVersionTest {
         DataCalculatedResponse dataCalculatedResponse =
                 new DataCalculatedResponse(); // Crea el objeto DataCalculatedResponse según
         // corresponda
-        ResponseEntity<DataCalculatedResponse> response =
-                new ResponseEntity<>(dataCalculatedResponse, HttpStatus.OK);
+        ResponseEntity<DataCalculatedResponse> response = new ResponseEntity<>(dataCalculatedResponse, HttpStatus.OK);
 
         when(restTemplate.getForEntity(anyString(), eq(DataCalculatedResponse.class)))
                 .thenReturn(response);
@@ -110,18 +101,14 @@ public class ApiClientJavaVersionTest {
     @Test
     public void testGetRandomValue_Failure() {
         Long id = 123L;
-        ResponseEntity<DataCalculatedResponse> response =
-                new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+        ResponseEntity<DataCalculatedResponse> response = new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
 
         when(restTemplate.getForEntity(anyString(), eq(DataCalculatedResponse.class)))
                 .thenReturn(response);
 
-        RuntimeException exception =
-                assertThrows(
-                        RuntimeException.class,
-                        () -> {
-                            apiClient.getRandomValue(id);
-                        });
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            apiClient.getRandomValue(id);
+        });
 
         assertEquals("cannot fetch the random number for -> " + id, exception.getMessage());
         verify(restTemplate, times(1)).getForEntity(anyString(), eq(DataCalculatedResponse.class));

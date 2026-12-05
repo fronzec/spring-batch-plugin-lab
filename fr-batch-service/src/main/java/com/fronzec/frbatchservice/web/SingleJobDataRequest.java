@@ -14,7 +14,9 @@ import tools.jackson.databind.annotation.JsonNaming;
 public class SingleJobDataRequest {
 
     /** Spring batch job bean name to instance a new job dinamically */
-    @NotNull @NotEmpty private String jobBeanName;
+    @NotNull
+    @NotEmpty
+    private String jobBeanName;
 
     /**
      * Params to use in our job, this fields must be validated to check required fields and correct

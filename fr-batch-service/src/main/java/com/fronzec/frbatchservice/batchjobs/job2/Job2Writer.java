@@ -26,45 +26,41 @@ import org.springframework.stereotype.Component;
 @StepScope
 public class Job2Writer implements ItemWriter<RecoveryGroupPayload> {
 
-  private static final Logger logger = LoggerFactory.getLogger(Job2Writer.class);
+    private static final Logger logger = LoggerFactory.getLogger(Job2Writer.class);
 
-  private final ApiClient apiClient;
-  private final DispatchedGroupEntityRepository dispatchedGroupEntityRepository;
+    private final ApiClient apiClient;
+    private final DispatchedGroupEntityRepository dispatchedGroupEntityRepository;
 
-  public Job2Writer(
-      ApiClient apiClient,
-      DispatchedGroupEntityRepository dispatchedGroupEntityRepository) {
-    this.apiClient = apiClient;
-    this.dispatchedGroupEntityRepository = dispatchedGroupEntityRepository;
-  }
-
-  @Override
-  public void write(Chunk<? extends RecoveryGroupPayload> chunk) {
-    for (RecoveryGroupPayload payload : chunk) {
-      DispatchedGroupEntity group = payload.dispatchedGroup();
-
-      // Idempotency guard: skip already-sent groups
-      if (group.getDispatchStatus() == DispatchStatus.SENT) {
-        logger.info(
-            "Skipping dispatchedGroupId={} — already SENT (idempotent guard)", group.getId());
-        continue;
-      }
-
-      BatchItemsPayload batchPayload = new BatchItemsPayload(payload.payloadItems());
-
-      if (apiClient.sendBatch(batchPayload)) {
-        group.setDispatchStatus(DispatchStatus.SENT);
-        group.setRecordsIncluded(payload.payloadItems().size());
-        dispatchedGroupEntityRepository.save(group);
-        logger.info(
-            "Successfully re-dispatched groupId={} with {} items",
-            group.getId(),
-            payload.payloadItems().size());
-      } else {
-        // sendBatch returned false (non-OK HTTP status); throw so retry policy engages
-        throw new RuntimeException(
-            "API rejected batch for dispatchedGroupId=" + group.getId());
-      }
+    public Job2Writer(ApiClient apiClient, DispatchedGroupEntityRepository dispatchedGroupEntityRepository) {
+        this.apiClient = apiClient;
+        this.dispatchedGroupEntityRepository = dispatchedGroupEntityRepository;
     }
-  }
+
+    @Override
+    public void write(Chunk<? extends RecoveryGroupPayload> chunk) {
+        for (RecoveryGroupPayload payload : chunk) {
+            DispatchedGroupEntity group = payload.dispatchedGroup();
+
+            // Idempotency guard: skip already-sent groups
+            if (group.getDispatchStatus() == DispatchStatus.SENT) {
+                logger.info("Skipping dispatchedGroupId={} — already SENT (idempotent guard)", group.getId());
+                continue;
+            }
+
+            BatchItemsPayload batchPayload = new BatchItemsPayload(payload.payloadItems());
+
+            if (apiClient.sendBatch(batchPayload)) {
+                group.setDispatchStatus(DispatchStatus.SENT);
+                group.setRecordsIncluded(payload.payloadItems().size());
+                dispatchedGroupEntityRepository.save(group);
+                logger.info(
+                        "Successfully re-dispatched groupId={} with {} items",
+                        group.getId(),
+                        payload.payloadItems().size());
+            } else {
+                // sendBatch returned false (non-OK HTTP status); throw so retry policy engages
+                throw new RuntimeException("API rejected batch for dispatchedGroupId=" + group.getId());
+            }
+        }
+    }
 }

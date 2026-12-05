@@ -12,18 +12,18 @@ import java.util.List;
  */
 public record SignatureResult(boolean valid, String signer, List<String> warnings) {
 
-  /** Canonical constructor that makes {@code warnings} an unmodifiable copy. */
-  public SignatureResult {
-    warnings = warnings == null ? List.of() : List.copyOf(warnings);
-  }
+    /** Canonical constructor that makes {@code warnings} an unmodifiable copy. */
+    public SignatureResult {
+        warnings = warnings == null ? List.of() : List.copyOf(warnings);
+    }
 
-  /**
-   * Convenience factory for an unsigned-JAR result.
-   *
-   * @param valid whether the current signature mode accepts unsigned JARs
-   * @return a result with the standard "no signature" warning
-   */
-  public static SignatureResult unsigned(boolean valid) {
-    return new SignatureResult(valid, null, List.of("JAR is not signed — no signature files found in META-INF"));
-  }
+    /**
+     * Convenience factory for an unsigned-JAR result.
+     *
+     * @param valid whether the current signature mode accepts unsigned JARs
+     * @return a result with the standard "no signature" warning
+     */
+    public static SignatureResult unsigned(boolean valid) {
+        return new SignatureResult(valid, null, List.of("JAR is not signed — no signature files found in META-INF"));
+    }
 }

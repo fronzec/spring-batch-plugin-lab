@@ -10,11 +10,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 public class JsonUtils {
 
-    public static final JsonMapper mapper =
-            JsonMapper.builder()
-                    .findAndAddModules()
-                    .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-                    .build();
+    public static final JsonMapper mapper = JsonMapper.builder()
+            .findAndAddModules()
+            .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+            .build();
 
     private static final Logger logger = LoggerFactory.getLogger(JsonUtils.class);
 
@@ -28,19 +27,15 @@ public class JsonUtils {
      */
     public static String parseObject2Json(final Object object) {
         return Optional.ofNullable(object)
-                .map(
-                        o -> {
-                            var result = "{}";
-                            try {
-                                result = mapper.writeValueAsString(o);
-                            } catch (JacksonException e) {
-                                logger.warn(
-                                        "Object cannot be parsed to json by -> {}",
-                                        e.getMessage(),
-                                        e);
-                            }
-                            return result;
-                        })
+                .map(o -> {
+                    var result = "{}";
+                    try {
+                        result = mapper.writeValueAsString(o);
+                    } catch (JacksonException e) {
+                        logger.warn("Object cannot be parsed to json by -> {}", e.getMessage(), e);
+                    }
+                    return result;
+                })
                 .orElseGet(() -> "{}");
     }
 }

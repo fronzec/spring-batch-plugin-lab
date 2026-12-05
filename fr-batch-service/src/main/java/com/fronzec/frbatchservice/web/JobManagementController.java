@@ -91,8 +91,7 @@ public class JobManagementController {
             @RequestParam("version") String version,
             @RequestParam("mainClassName") String mainClassName) {
 
-        JarUploadResponse response =
-                jarUploadService.uploadJar(file, jobName, version, mainClassName);
+        JarUploadResponse response = jarUploadService.uploadJar(file, jobName, version, mainClassName);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -147,8 +146,7 @@ public class JobManagementController {
         JobDefinitionEntity saved = jobDefinitionRepository.save(entity);
         log.info("Job definition enabled: id={}, jobName={}", saved.getId(), saved.getJobName());
 
-        auditService.logEvent(
-            new AuditEvent(
+        auditService.logEvent(new AuditEvent(
                 AuditEventType.JOB_ENABLED,
                 saved.getJobName(),
                 AuditService.currentUserId(),
@@ -178,8 +176,7 @@ public class JobManagementController {
         JobDefinitionEntity saved = jobDefinitionRepository.save(entity);
         log.info("Job definition disabled: id={}, jobName={}", saved.getId(), saved.getJobName());
 
-        auditService.logEvent(
-            new AuditEvent(
+        auditService.logEvent(new AuditEvent(
                 AuditEventType.JOB_DISABLED,
                 saved.getJobName(),
                 AuditService.currentUserId(),
@@ -208,8 +205,7 @@ public class JobManagementController {
      */
     @PutMapping("/definitions/{id}/approve")
     public ResponseEntity<?> approveDefinition(
-            @PathVariable long id,
-            @RequestBody(required = false) ApprovalRequest request) {
+            @PathVariable long id, @RequestBody(required = false) ApprovalRequest request) {
         Optional<JobDefinitionEntity> opt = jobDefinitionRepository.findById(id);
         if (opt.isEmpty()) {
             log.warn("Cannot approve — job definition not found: id={}", id);
@@ -221,8 +217,7 @@ public class JobManagementController {
         if ("APPROVED".equals(entity.getApprovalStatus())) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of(
-                            "error", "Already approved",
-                            "message", "Job definition " + id + " is already approved"));
+                            "error", "Already approved", "message", "Job definition " + id + " is already approved"));
         }
 
         // Derive the approver from the authenticated principal, not from the request body.
@@ -238,8 +233,7 @@ public class JobManagementController {
                 saved.getJobName(),
                 approver);
 
-        auditService.logEvent(
-            new AuditEvent(
+        auditService.logEvent(new AuditEvent(
                 AuditEventType.JOB_APPROVED,
                 saved.getJobName(),
                 approver,
@@ -264,8 +258,7 @@ public class JobManagementController {
      */
     @PutMapping("/definitions/{id}/reject")
     public ResponseEntity<?> rejectDefinition(
-            @PathVariable long id,
-            @RequestBody(required = false) ApprovalRequest request) {
+            @PathVariable long id, @RequestBody(required = false) ApprovalRequest request) {
         Optional<JobDefinitionEntity> opt = jobDefinitionRepository.findById(id);
         if (opt.isEmpty()) {
             log.warn("Cannot reject — job definition not found: id={}", id);
@@ -286,8 +279,7 @@ public class JobManagementController {
                 saved.getJobName(),
                 reviewer);
 
-        auditService.logEvent(
-            new AuditEvent(
+        auditService.logEvent(new AuditEvent(
                 AuditEventType.JOB_REJECTED,
                 saved.getJobName(),
                 reviewer,
@@ -361,8 +353,7 @@ public class JobManagementController {
      */
     @DeleteMapping("/definitions/{id}")
     public ResponseEntity<Void> deleteDefinition(
-            @PathVariable long id,
-            @RequestParam(name = "force", required = false) String force) {
+            @PathVariable long id, @RequestParam(name = "force", required = false) String force) {
         if (force != null) {
             throw new RemovedRequestParameterException(
                     "The force parameter was removed from DELETE /jobs/definitions/{id}: a"
@@ -406,8 +397,7 @@ public class JobManagementController {
      */
     @PostMapping("/definitions/{id}/unload")
     public ResponseEntity<LoadResult> unloadJob(
-            @PathVariable long id,
-            @RequestParam(defaultValue = "false") boolean force) {
+            @PathVariable long id, @RequestParam(defaultValue = "false") boolean force) {
         LoadResult result = loaderService.unloadJob(id, force);
         return ResponseEntity.ok(result);
     }
@@ -437,9 +427,7 @@ public class JobManagementController {
     @PostMapping("/load-all")
     public ResponseEntity<Map<String, LoadResult>> loadAllEnabled() {
         Map<String, LoadResult> results = loaderService.loadAllEnabled();
-        log.info(
-                "load-all complete: {} definitions processed",
-                results.size());
+        log.info("load-all complete: {} definitions processed", results.size());
         return ResponseEntity.ok(results);
     }
 }

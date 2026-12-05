@@ -15,118 +15,112 @@ import org.junit.jupiter.api.Test;
 /** Verifies SHA-256 computation consistency for {@link ChecksumUtil}. */
 class ChecksumUtilTest {
 
-  private Path tempDir;
-  private Path sampleFile;
+    private Path tempDir;
+    private Path sampleFile;
 
-  @BeforeEach
-  void setUp() throws Exception {
-    tempDir = Files.createTempDirectory("checksum-util-test-");
-    sampleFile = tempDir.resolve("sample.txt");
-    Files.writeString(sampleFile, "Hello, Spring Batch plugins!", StandardCharsets.UTF_8);
-  }
-
-  @AfterEach
-  void tearDown() {
-    if (tempDir != null) {
-      try (var walk = Files.walk(tempDir)) {
-        walk
-            .sorted(Comparator.reverseOrder())
-            .forEach(
-                p -> {
-                  try {
-                    Files.deleteIfExists(p);
-                  } catch (IOException ignored) {
-                    // best-effort
-                  }
-                });
-      } catch (IOException ignored) {
-        // best-effort
-      }
+    @BeforeEach
+    void setUp() throws Exception {
+        tempDir = Files.createTempDirectory("checksum-util-test-");
+        sampleFile = tempDir.resolve("sample.txt");
+        Files.writeString(sampleFile, "Hello, Spring Batch plugins!", StandardCharsets.UTF_8);
     }
-  }
 
-  // ── File overload ─────────────────────────────────────────────────────────
+    @AfterEach
+    void tearDown() {
+        if (tempDir != null) {
+            try (var walk = Files.walk(tempDir)) {
+                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                    try {
+                        Files.deleteIfExists(p);
+                    } catch (IOException ignored) {
+                        // best-effort
+                    }
+                });
+            } catch (IOException ignored) {
+                // best-effort
+            }
+        }
+    }
 
-  @Test
-  void computeSha256_file_sameContentsSameHash() {
-    String hash1 = ChecksumUtil.computeSha256(sampleFile.toFile());
-    String hash2 = ChecksumUtil.computeSha256(sampleFile.toFile());
+    // ── File overload ─────────────────────────────────────────────────────────
 
-    assertEquals(hash1, hash2, "Same file must produce identical hash");
-    assertEquals(64, hash1.length(), "SHA-256 hex digest must be 64 chars");
-  }
+    @Test
+    void computeSha256_file_sameContentsSameHash() {
+        String hash1 = ChecksumUtil.computeSha256(sampleFile.toFile());
+        String hash2 = ChecksumUtil.computeSha256(sampleFile.toFile());
 
-  @Test
-  void computeSha256_file_differentContentsDifferentHash() throws Exception {
-    String hash1 = ChecksumUtil.computeSha256(sampleFile.toFile());
+        assertEquals(hash1, hash2, "Same file must produce identical hash");
+        assertEquals(64, hash1.length(), "SHA-256 hex digest must be 64 chars");
+    }
 
-    // Modify the file
-    Files.writeString(sampleFile, "Modified content!", StandardCharsets.UTF_8);
-    String hash2 = ChecksumUtil.computeSha256(sampleFile.toFile());
+    @Test
+    void computeSha256_file_differentContentsDifferentHash() throws Exception {
+        String hash1 = ChecksumUtil.computeSha256(sampleFile.toFile());
 
-    assertNotEquals(hash1, hash2, "Modified file must produce different hash");
-  }
+        // Modify the file
+        Files.writeString(sampleFile, "Modified content!", StandardCharsets.UTF_8);
+        String hash2 = ChecksumUtil.computeSha256(sampleFile.toFile());
 
-  @Test
-  void computeSha256_file_emptyFile() throws Exception {
-    Path emptyFile = tempDir.resolve("empty.dat");
-    Files.createFile(emptyFile);
+        assertNotEquals(hash1, hash2, "Modified file must produce different hash");
+    }
 
-    String hash = ChecksumUtil.computeSha256(emptyFile.toFile());
+    @Test
+    void computeSha256_file_emptyFile() throws Exception {
+        Path emptyFile = tempDir.resolve("empty.dat");
+        Files.createFile(emptyFile);
 
-    assertNotNull(hash);
-    assertEquals(64, hash.length(), "Empty file still produces valid hash");
-  }
+        String hash = ChecksumUtil.computeSha256(emptyFile.toFile());
 
-  // ── Path overload ─────────────────────────────────────────────────────────
+        assertNotNull(hash);
+        assertEquals(64, hash.length(), "Empty file still produces valid hash");
+    }
 
-  @Test
-  void computeSha256_path_sameAsFileOverload() {
-    String hashByFile = ChecksumUtil.computeSha256(sampleFile.toFile());
-    String hashByPath = ChecksumUtil.computeSha256(sampleFile);
+    // ── Path overload ─────────────────────────────────────────────────────────
 
-    assertEquals(hashByFile, hashByPath, "File and Path overloads must agree");
-  }
+    @Test
+    void computeSha256_path_sameAsFileOverload() {
+        String hashByFile = ChecksumUtil.computeSha256(sampleFile.toFile());
+        String hashByPath = ChecksumUtil.computeSha256(sampleFile);
 
-  @Test
-  void computeSha256_path_consistent() {
-    String hash1 = ChecksumUtil.computeSha256(sampleFile);
-    String hash2 = ChecksumUtil.computeSha256(sampleFile);
+        assertEquals(hashByFile, hashByPath, "File and Path overloads must agree");
+    }
 
-    assertEquals(hash1, hash2);
-  }
+    @Test
+    void computeSha256_path_consistent() {
+        String hash1 = ChecksumUtil.computeSha256(sampleFile);
+        String hash2 = ChecksumUtil.computeSha256(sampleFile);
 
-  // ── MultipartFile overload ────────────────────────────────────────────────
+        assertEquals(hash1, hash2);
+    }
 
-  @Test
-  void computeSha256_multipartFile_consistent() throws Exception {
-    // Simulate a MultipartFile with known content
-    byte[] content = "test-plugin-content".getBytes(StandardCharsets.UTF_8);
-    var file =
-        new org.springframework.mock.web.MockMultipartFile(
-            "file", "test.jar", "application/java-archive", content);
+    // ── MultipartFile overload ────────────────────────────────────────────────
 
-    String hash1 = ChecksumUtil.computeSha256(file);
-    String hash2 = ChecksumUtil.computeSha256(file);
+    @Test
+    void computeSha256_multipartFile_consistent() throws Exception {
+        // Simulate a MultipartFile with known content
+        byte[] content = "test-plugin-content".getBytes(StandardCharsets.UTF_8);
+        var file = new org.springframework.mock.web.MockMultipartFile(
+                "file", "test.jar", "application/java-archive", content);
 
-    assertEquals(hash1, hash2, "Same MultipartFile must produce identical hash");
-    assertEquals(64, hash1.length());
-  }
+        String hash1 = ChecksumUtil.computeSha256(file);
+        String hash2 = ChecksumUtil.computeSha256(file);
 
-  @Test
-  void computeSha256_multipartFile_matchesFileOverload() throws Exception {
-    byte[] content = "match-test".getBytes(StandardCharsets.UTF_8);
-    var mf =
-        new org.springframework.mock.web.MockMultipartFile(
-            "file", "test.jar", "application/java-archive", content);
+        assertEquals(hash1, hash2, "Same MultipartFile must produce identical hash");
+        assertEquals(64, hash1.length());
+    }
 
-    Path diskFile = tempDir.resolve("match-test.dat");
-    Files.write(diskFile, content);
+    @Test
+    void computeSha256_multipartFile_matchesFileOverload() throws Exception {
+        byte[] content = "match-test".getBytes(StandardCharsets.UTF_8);
+        var mf = new org.springframework.mock.web.MockMultipartFile(
+                "file", "test.jar", "application/java-archive", content);
 
-    String hashByMultipart = ChecksumUtil.computeSha256(mf);
-    String hashByFile = ChecksumUtil.computeSha256(diskFile);
+        Path diskFile = tempDir.resolve("match-test.dat");
+        Files.write(diskFile, content);
 
-    assertEquals(hashByMultipart, hashByFile,
-        "MultipartFile and File hashes must match for same content");
-  }
+        String hashByMultipart = ChecksumUtil.computeSha256(mf);
+        String hashByFile = ChecksumUtil.computeSha256(diskFile);
+
+        assertEquals(hashByMultipart, hashByFile, "MultipartFile and File hashes must match for same content");
+    }
 }

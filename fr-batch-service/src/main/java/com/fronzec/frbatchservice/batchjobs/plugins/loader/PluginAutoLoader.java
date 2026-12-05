@@ -22,43 +22,44 @@ import org.springframework.stereotype.Component;
 @Component
 class PluginAutoLoader implements ApplicationRunner {
 
-  private static final Logger log = LoggerFactory.getLogger(PluginAutoLoader.class);
+    private static final Logger log = LoggerFactory.getLogger(PluginAutoLoader.class);
 
-  private final DynamicJobLoaderService loaderService;
+    private final DynamicJobLoaderService loaderService;
 
-  PluginAutoLoader(DynamicJobLoaderService loaderService) {
-    this.loaderService = loaderService;
-  }
-
-  @Override
-  public void run(ApplicationArguments args) {
-    log.info("Starting auto-load of enabled plugins...");
-    try {
-      Map<String, LoadResult> results = loaderService.loadAllEnabled();
-
-      long loadedCount =
-          results.values().stream().filter(r -> LoadResult.LOADED.equals(r.status())).count();
-      long alreadyLoadedCount =
-          results.values().stream()
-              .filter(r -> LoadResult.LOADED.equals(r.status()) && "Already loaded".equals(r.message()))
-              .count();
-      long failedCount =
-          results.values().stream().filter(r -> LoadResult.FAILED.equals(r.status())).count();
-
-      log.info(
-          "Auto-load complete: {} newly loaded, {} already loaded, {} failed ({} total)",
-          loadedCount - alreadyLoadedCount,
-          alreadyLoadedCount,
-          failedCount,
-          results.size());
-
-      if (failedCount > 0) {
-        results.values().stream()
-            .filter(r -> LoadResult.FAILED.equals(r.status()))
-            .forEach(r -> log.warn("  Failed to auto-load '{}': {}", r.jobName(), r.message()));
-      }
-    } catch (Exception e) {
-      log.warn("Auto-load skipped — database may not be ready: {}", e.getMessage());
+    PluginAutoLoader(DynamicJobLoaderService loaderService) {
+        this.loaderService = loaderService;
     }
-  }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        log.info("Starting auto-load of enabled plugins...");
+        try {
+            Map<String, LoadResult> results = loaderService.loadAllEnabled();
+
+            long loadedCount = results.values().stream()
+                    .filter(r -> LoadResult.LOADED.equals(r.status()))
+                    .count();
+            long alreadyLoadedCount = results.values().stream()
+                    .filter(r -> LoadResult.LOADED.equals(r.status()) && "Already loaded".equals(r.message()))
+                    .count();
+            long failedCount = results.values().stream()
+                    .filter(r -> LoadResult.FAILED.equals(r.status()))
+                    .count();
+
+            log.info(
+                    "Auto-load complete: {} newly loaded, {} already loaded, {} failed ({} total)",
+                    loadedCount - alreadyLoadedCount,
+                    alreadyLoadedCount,
+                    failedCount,
+                    results.size());
+
+            if (failedCount > 0) {
+                results.values().stream()
+                        .filter(r -> LoadResult.FAILED.equals(r.status()))
+                        .forEach(r -> log.warn("  Failed to auto-load '{}': {}", r.jobName(), r.message()));
+            }
+        } catch (Exception e) {
+            log.warn("Auto-load skipped — database may not be ready: {}", e.getMessage());
+        }
+    }
 }

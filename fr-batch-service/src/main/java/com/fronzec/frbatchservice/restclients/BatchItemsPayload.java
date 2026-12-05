@@ -7,31 +7,31 @@ import java.util.Objects;
 
 public class BatchItemsPayload {
 
-  private int itemsSize;
+    private int itemsSize;
 
-  private List<PayloadItemInfo> items;
+    private List<PayloadItemInfo> items;
 
-  public BatchItemsPayload() {}
+    public BatchItemsPayload() {}
 
-  public BatchItemsPayload(List<PayloadItemInfo> items) {
-    Objects.requireNonNull(items);
-    this.itemsSize = items.size();
-    this.items = items;
-  }
+    public BatchItemsPayload(List<PayloadItemInfo> items) {
+        Objects.requireNonNull(items);
+        this.itemsSize = items.size();
+        this.items = items;
+    }
 
-  public int getItemsSize() {
-    return itemsSize;
-  }
+    public int getItemsSize() {
+        return itemsSize;
+    }
 
-  public void setItemsSize(int itemsSize) {
-    this.itemsSize = itemsSize;
-  }
+    public void setItemsSize(int itemsSize) {
+        this.itemsSize = itemsSize;
+    }
 
-  public List<PayloadItemInfo> getItems() {
-    return items;
-  }
+    public List<PayloadItemInfo> getItems() {
+        return items;
+    }
 
-  public void setItems(List<PayloadItemInfo> items) {
-    this.items = items;
-  }
+    public void setItems(List<PayloadItemInfo> items) {
+        this.items = items;
+    }
 }

@@ -21,13 +21,11 @@ public class BatchConfiguration {
      * @throws Exception
      */
     @Bean
-    public JobOperator asyncJobLauncher(JobRepository jobRepository, JobRegistry jobRegistry)
-            throws Exception {
+    public JobOperator asyncJobLauncher(JobRepository jobRepository, JobRegistry jobRegistry) throws Exception {
         var jobLauncher = new TaskExecutorJobOperator();
         jobLauncher.setJobRepository(jobRepository);
         jobLauncher.setJobRegistry(jobRegistry);
-        jobLauncher.setTaskExecutor(
-                new SimpleAsyncTaskExecutor("asyncJobExecutor")); // Job exexutor
+        jobLauncher.setTaskExecutor(new SimpleAsyncTaskExecutor("asyncJobExecutor")); // Job exexutor
         jobLauncher.afterPropertiesSet();
         return jobLauncher;
     }
@@ -39,8 +37,7 @@ public class BatchConfiguration {
      * @throws Exception
      */
     @Bean
-    public JobOperator syncJobLauncher(JobRepository jobRepository, JobRegistry jobRegistry)
-            throws Exception {
+    public JobOperator syncJobLauncher(JobRepository jobRepository, JobRegistry jobRegistry) throws Exception {
         var jobLauncher = new TaskExecutorJobOperator();
         jobLauncher.setJobRepository(jobRepository);
         jobLauncher.setJobRegistry(jobRegistry);

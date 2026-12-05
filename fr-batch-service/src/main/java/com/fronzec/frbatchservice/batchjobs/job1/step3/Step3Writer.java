@@ -42,9 +42,7 @@ public class Step3Writer implements ItemWriter<ProcessIndicatorItemWrapper<Paylo
     public void write(Chunk<? extends ProcessIndicatorItemWrapper<PayloadItemInfo>> chunk) {
         List<? extends ProcessIndicatorItemWrapper<PayloadItemInfo>> items = chunk.getItems();
         List<PayloadItemInfo> payloadItemInfos =
-                items.stream()
-                        .map(ProcessIndicatorItemWrapper::getItem)
-                        .collect(Collectors.toList());
+                items.stream().map(ProcessIndicatorItemWrapper::getItem).collect(Collectors.toList());
         DispatchedGroupEntity dispatchedGroup = new DispatchedGroupEntity();
         dispatchedGroup.setUuidV4(UUID.randomUUID().toString());
         dispatchedGroupEntityRepository.save(dispatchedGroup);

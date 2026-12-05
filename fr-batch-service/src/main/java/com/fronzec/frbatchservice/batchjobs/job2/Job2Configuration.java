@@ -26,49 +26,47 @@ import org.springframework.web.client.RestClientException;
 @Configuration
 public class Job2Configuration {
 
-  @Value("${fr-batch-service.jobs.job2.chunk-size:10}")
-  private int chunkSize;
+    @Value("${fr-batch-service.jobs.job2.chunk-size:10}")
+    private int chunkSize;
 
-  @Value("${fr-batch-service.jobs.job2.retry.max-attempts:3}")
-  private long maxRetries;
+    @Value("${fr-batch-service.jobs.job2.retry.max-attempts:3}")
+    private long maxRetries;
 
-  @Value("${fr-batch-service.jobs.job2.retry.backoff-millis:2000}")
-  private long backoffMillis;
+    @Value("${fr-batch-service.jobs.job2.retry.backoff-millis:2000}")
+    private long backoffMillis;
 
-  @Bean
-  @JobScope
-  public JpaPagingItemReader<DispatchedGroupEntity> job2Reader(EntityManagerFactory emf) {
-    JpaPagingItemReader<DispatchedGroupEntity> reader = new JpaPagingItemReader<>(emf);
-    reader.setQueryString(
-        "SELECT d FROM DispatchedGroupEntity d WHERE d.dispatchStatus = 'ERROR'");
-    reader.setPageSize(chunkSize);
-    return reader;
-  }
+    @Bean
+    @JobScope
+    public JpaPagingItemReader<DispatchedGroupEntity> job2Reader(EntityManagerFactory emf) {
+        JpaPagingItemReader<DispatchedGroupEntity> reader = new JpaPagingItemReader<>(emf);
+        reader.setQueryString("SELECT d FROM DispatchedGroupEntity d WHERE d.dispatchStatus = 'ERROR'");
+        reader.setPageSize(chunkSize);
+        return reader;
+    }
 
-  @Bean
-  @JobScope
-  public Step job2Step(
-      JpaPagingItemReader<DispatchedGroupEntity> job2Reader,
-      Job2Processor job2Processor,
-      Job2Writer job2Writer,
-      PlatformTransactionManager transactionManager,
-      JobRepository jobRepository) {
+    @Bean
+    @JobScope
+    public Step job2Step(
+            JpaPagingItemReader<DispatchedGroupEntity> job2Reader,
+            Job2Processor job2Processor,
+            Job2Writer job2Writer,
+            PlatformTransactionManager transactionManager,
+            JobRepository jobRepository) {
 
-    RetryPolicy retryPolicy =
-        RetryPolicy.builder()
-            .maxRetries(maxRetries)
-            .delay(Duration.ofMillis(backoffMillis))
-            .includes(RestClientException.class)
-            .build();
+        RetryPolicy retryPolicy = RetryPolicy.builder()
+                .maxRetries(maxRetries)
+                .delay(Duration.ofMillis(backoffMillis))
+                .includes(RestClientException.class)
+                .build();
 
-    return new StepBuilder("job2Step", jobRepository)
-        .<DispatchedGroupEntity, RecoveryGroupPayload>chunk(chunkSize)
-        .transactionManager(transactionManager)
-        .reader(job2Reader)
-        .processor(job2Processor)
-        .writer(job2Writer)
-        .faultTolerant()
-        .retryPolicy(retryPolicy)
-        .build();
-  }
+        return new StepBuilder("job2Step", jobRepository)
+                .<DispatchedGroupEntity, RecoveryGroupPayload>chunk(chunkSize)
+                .transactionManager(transactionManager)
+                .reader(job2Reader)
+                .processor(job2Processor)
+                .writer(job2Writer)
+                .faultTolerant()
+                .retryPolicy(retryPolicy)
+                .build();
+    }
 }

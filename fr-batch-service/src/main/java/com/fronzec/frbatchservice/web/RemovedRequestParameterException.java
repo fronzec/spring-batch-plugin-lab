@@ -8,12 +8,12 @@ package com.fronzec.frbatchservice.web;
  */
 public class RemovedRequestParameterException extends RuntimeException {
 
-  /**
-   * Creates the exception with an operator-facing message.
-   *
-   * @param message which parameter was removed and what to do instead
-   */
-  public RemovedRequestParameterException(String message) {
-    super(message);
-  }
+    /**
+     * Creates the exception with an operator-facing message.
+     *
+     * @param message which parameter was removed and what to do instead
+     */
+    public RemovedRequestParameterException(String message) {
+        super(message);
+    }
 }

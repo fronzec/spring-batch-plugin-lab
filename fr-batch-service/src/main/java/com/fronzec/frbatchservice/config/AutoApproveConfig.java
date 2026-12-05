@@ -27,27 +27,21 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("!production")
-@ConditionalOnProperty(
-    name = "app.plugins.approval.auto-approve",
-    havingValue = "true",
-    matchIfMissing = true)
+@ConditionalOnProperty(name = "app.plugins.approval.auto-approve", havingValue = "true", matchIfMissing = true)
 public class AutoApproveConfig {
 
-  private static final Logger log = LoggerFactory.getLogger(AutoApproveConfig.class);
+    private static final Logger log = LoggerFactory.getLogger(AutoApproveConfig.class);
 
-  /**
-   * Marks a newly-persisted job definition as approved.
-   *
-   * <p>Called synchronously from {@code JarUploadService} right after the
-   * entity is saved to the database.
-   */
-  public void approve(JobDefinitionEntity entity) {
-    entity.setApprovalStatus("APPROVED");
-    entity.setApprovedBy("system");
-    entity.setApprovedAt(LocalDateTime.now());
-    log.debug(
-        "Auto-approved definition id={}, jobName={} (dev profile)",
-        entity.getId(),
-        entity.getJobName());
-  }
+    /**
+     * Marks a newly-persisted job definition as approved.
+     *
+     * <p>Called synchronously from {@code JarUploadService} right after the
+     * entity is saved to the database.
+     */
+    public void approve(JobDefinitionEntity entity) {
+        entity.setApprovalStatus("APPROVED");
+        entity.setApprovedBy("system");
+        entity.setApprovedAt(LocalDateTime.now());
+        log.debug("Auto-approved definition id={}, jobName={} (dev profile)", entity.getId(), entity.getJobName());
+    }
 }

@@ -32,16 +32,12 @@ public class ApiClient {
     public ApiClient(
             RestTemplate restTemplate,
             @Value("${fr-batch-service.rest_clients.client1.base_url}") String batchServiceHost,
-            @Value("${fr-batch-service.rest_clients.client1.dispatch_path.post}")
-                    String batchServiceDispatchPath,
-            @Value("${fr-batch-service.rest_clients.client1.calculate.get}")
-                    String getRandomValuePath) {
-        this.batchServiceDispatchUrl =
-                UriComponentsBuilder.fromUriString(batchServiceHost + batchServiceDispatchPath)
-                        .toUriString();
-        this.getRandomNumberUrl =
-                UriComponentsBuilder.fromUriString(batchServiceHost + getRandomValuePath)
-                        .toUriString();
+            @Value("${fr-batch-service.rest_clients.client1.dispatch_path.post}") String batchServiceDispatchPath,
+            @Value("${fr-batch-service.rest_clients.client1.calculate.get}") String getRandomValuePath) {
+        this.batchServiceDispatchUrl = UriComponentsBuilder.fromUriString(batchServiceHost + batchServiceDispatchPath)
+                .toUriString();
+        this.getRandomNumberUrl = UriComponentsBuilder.fromUriString(batchServiceHost + getRandomValuePath)
+                .toUriString();
         this.restTemplateDispatch = restTemplate;
     }
 

@@ -26,71 +26,72 @@ import org.springframework.batch.infrastructure.item.Chunk;
 @ExtendWith(MockitoExtension.class)
 class Job2WriterTest {
 
-  @Mock private ApiClient apiClient;
+    @Mock
+    private ApiClient apiClient;
 
-  @Mock private DispatchedGroupEntityRepository dispatchedGroupEntityRepository;
+    @Mock
+    private DispatchedGroupEntityRepository dispatchedGroupEntityRepository;
 
-  @InjectMocks private Job2Writer writer;
+    @InjectMocks
+    private Job2Writer writer;
 
-  @Test
-  void write_successPath_flipsStatusToSent() {
-    DispatchedGroupEntity group = new DispatchedGroupEntity();
-    group.setId(1L);
-    group.setDispatchStatus(DispatchStatus.ERROR);
+    @Test
+    void write_successPath_flipsStatusToSent() {
+        DispatchedGroupEntity group = new DispatchedGroupEntity();
+        group.setId(1L);
+        group.setDispatchStatus(DispatchStatus.ERROR);
 
-    PayloadItemInfo item = new PayloadItemInfo("uuid-x", "Bob", "Jones", "bob@example.com", "Dev");
-    RecoveryGroupPayload payload = new RecoveryGroupPayload(group, List.of(item));
+        PayloadItemInfo item = new PayloadItemInfo("uuid-x", "Bob", "Jones", "bob@example.com", "Dev");
+        RecoveryGroupPayload payload = new RecoveryGroupPayload(group, List.of(item));
 
-    when(apiClient.sendBatch(any())).thenReturn(true);
+        when(apiClient.sendBatch(any())).thenReturn(true);
 
-    Chunk<RecoveryGroupPayload> chunk = new Chunk<>(List.of(payload));
-    writer.write(chunk);
+        Chunk<RecoveryGroupPayload> chunk = new Chunk<>(List.of(payload));
+        writer.write(chunk);
 
-    assertEquals(DispatchStatus.SENT, group.getDispatchStatus());
-    assertEquals(1, group.getRecordsIncluded());
+        assertEquals(DispatchStatus.SENT, group.getDispatchStatus());
+        assertEquals(1, group.getRecordsIncluded());
 
-    ArgumentCaptor<DispatchedGroupEntity> captor =
-        ArgumentCaptor.forClass(DispatchedGroupEntity.class);
-    verify(dispatchedGroupEntityRepository).save(captor.capture());
-    assertEquals(DispatchStatus.SENT, captor.getValue().getDispatchStatus());
-  }
+        ArgumentCaptor<DispatchedGroupEntity> captor = ArgumentCaptor.forClass(DispatchedGroupEntity.class);
+        verify(dispatchedGroupEntityRepository).save(captor.capture());
+        assertEquals(DispatchStatus.SENT, captor.getValue().getDispatchStatus());
+    }
 
-  @Test
-  void write_failurePath_throwsAndStatusStaysError() {
-    DispatchedGroupEntity group = new DispatchedGroupEntity();
-    group.setId(2L);
-    group.setDispatchStatus(DispatchStatus.ERROR);
+    @Test
+    void write_failurePath_throwsAndStatusStaysError() {
+        DispatchedGroupEntity group = new DispatchedGroupEntity();
+        group.setId(2L);
+        group.setDispatchStatus(DispatchStatus.ERROR);
 
-    RecoveryGroupPayload payload =
-        new RecoveryGroupPayload(group, List.of(new PayloadItemInfo("uuid-y", "C", "D", "c@d.com", "QA")));
+        RecoveryGroupPayload payload =
+                new RecoveryGroupPayload(group, List.of(new PayloadItemInfo("uuid-y", "C", "D", "c@d.com", "QA")));
 
-    when(apiClient.sendBatch(any())).thenReturn(false);
+        when(apiClient.sendBatch(any())).thenReturn(false);
 
-    Chunk<RecoveryGroupPayload> chunk = new Chunk<>(List.of(payload));
+        Chunk<RecoveryGroupPayload> chunk = new Chunk<>(List.of(payload));
 
-    RuntimeException ex =
-        assertThrows(RuntimeException.class, () -> writer.write(chunk));
-    assertEquals("API rejected batch for dispatchedGroupId=2", ex.getMessage());
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> writer.write(chunk));
+        assertEquals("API rejected batch for dispatchedGroupId=2", ex.getMessage());
 
-    assertEquals(DispatchStatus.ERROR, group.getDispatchStatus());
-    verify(dispatchedGroupEntityRepository, never()).save(any());
-  }
+        assertEquals(DispatchStatus.ERROR, group.getDispatchStatus());
+        verify(dispatchedGroupEntityRepository, never()).save(any());
+    }
 
-  @Test
-  void write_idempotencyGuard_skipsAlreadySent() {
-    DispatchedGroupEntity group = new DispatchedGroupEntity();
-    group.setId(3L);
-    group.setDispatchStatus(DispatchStatus.SENT);
+    @Test
+    void write_idempotencyGuard_skipsAlreadySent() {
+        DispatchedGroupEntity group = new DispatchedGroupEntity();
+        group.setId(3L);
+        group.setDispatchStatus(DispatchStatus.SENT);
 
-    RecoveryGroupPayload payload =
-        new RecoveryGroupPayload(group, List.of(new PayloadItemInfo("uuid-z", "E", "F", "e@f.com", "PM")));
+        RecoveryGroupPayload payload =
+                new RecoveryGroupPayload(group, List.of(new PayloadItemInfo("uuid-z", "E", "F", "e@f.com", "PM")));
 
-    Chunk<RecoveryGroupPayload> chunk = new Chunk<>(List.of(payload));
-    writer.write(chunk);
+        Chunk<RecoveryGroupPayload> chunk = new Chunk<>(List.of(payload));
+        writer.write(chunk);
 
-    // No API call, no status change, no save
-    verify(apiClient, never()).sendBatch(any());
-    verify(dispatchedGroupEntityRepository, never()).save(any());
-    assertEquals(DispatchStatus.SENT, group.getDispatchStatus());
-  }
+        // No API call, no status change, no save
+        verify(apiClient, never()).sendBatch(any());
+        verify(dispatchedGroupEntityRepository, never()).save(any());
+        assertEquals(DispatchStatus.SENT, group.getDispatchStatus());
+    }
 }

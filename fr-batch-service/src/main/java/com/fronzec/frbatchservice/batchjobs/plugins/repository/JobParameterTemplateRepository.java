@@ -5,8 +5,7 @@ import com.fronzec.frbatchservice.batchjobs.plugins.entity.JobParameterTemplateE
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface JobParameterTemplateRepository
-        extends JpaRepository<JobParameterTemplateEntity, Long> {
+public interface JobParameterTemplateRepository extends JpaRepository<JobParameterTemplateEntity, Long> {
 
     List<JobParameterTemplateEntity> findByJobDefinitionId(long jobDefinitionId);
 

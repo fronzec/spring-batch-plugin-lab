@@ -75,13 +75,12 @@ public class PluginRegistryService {
             // 1. Duplicate-name check — fail-fast (REQ-3)
             if (pluginsByJobName.containsKey(name)) {
                 BatchJobPlugin existing = pluginsByJobName.get(name);
-                throw new PluginRegistrationException(
-                        "Duplicate plugin job name: \""
-                                + name
-                                + "\" declared by "
-                                + plugin.getClass().getName()
-                                + " and "
-                                + existing.getClass().getName());
+                throw new PluginRegistrationException("Duplicate plugin job name: \""
+                        + name
+                        + "\" declared by "
+                        + plugin.getClass().getName()
+                        + " and "
+                        + existing.getClass().getName());
             }
 
             // 2. Build the Job — fail-fast on any exception (REQ-4)
@@ -89,23 +88,23 @@ public class PluginRegistryService {
             try {
                 job = plugin.configureJob(jobRepository, transactionManager, applicationContext);
                 Objects.requireNonNull(
-                        job, "configureJob() returned null for plugin: " + plugin.getClass().getName());
+                        job,
+                        "configureJob() returned null for plugin: "
+                                + plugin.getClass().getName());
                 if (!name.equals(job.getName())) {
-                    throw new PluginRegistrationException(
-                            "Plugin "
-                                    + plugin.getClass().getName()
-                                    + " declares jobName=\""
-                                    + name
-                                    + "\" but configureJob() produced a Job named \""
-                                    + job.getName()
-                                    + "\"");
+                    throw new PluginRegistrationException("Plugin "
+                            + plugin.getClass().getName()
+                            + " declares jobName=\""
+                            + name
+                            + "\" but configureJob() produced a Job named \""
+                            + job.getName()
+                            + "\"");
                 }
             } catch (PluginRegistrationException e) {
                 throw e;
             } catch (RuntimeException e) {
                 throw new PluginRegistrationException(
-                        "Plugin " + plugin.getClass().getName() + " failed configureJob(): " + e.getMessage(),
-                        e);
+                        "Plugin " + plugin.getClass().getName() + " failed configureJob(): " + e.getMessage(), e);
             }
 
             // 3. Attach the execution audit listener, then register into the shared JobRegistry
@@ -187,16 +186,17 @@ public class PluginRegistryService {
 
         synchronized (pluginsByJobName) {
             if (pluginsByJobName.containsKey(name)) {
-                throw new PluginRegistrationException(
-                        "Job \"" + name + "\" is already registered by plugin "
-                                + pluginsByJobName.get(name).getClass().getName());
+                throw new PluginRegistrationException("Job \"" + name + "\" is already registered by plugin "
+                        + pluginsByJobName.get(name).getClass().getName());
             }
 
             Job job;
             try {
                 job = plugin.configureJob(jobRepository, transactionManager, applicationContext);
                 Objects.requireNonNull(
-                        job, "configureJob() returned null for plugin: " + plugin.getClass().getName());
+                        job,
+                        "configureJob() returned null for plugin: "
+                                + plugin.getClass().getName());
                 if (!name.equals(job.getName())) {
                     throw new PluginRegistrationException(
                             "Plugin " + plugin.getClass().getName()
@@ -208,8 +208,7 @@ public class PluginRegistryService {
                 throw e;
             } catch (RuntimeException e) {
                 throw new PluginRegistrationException(
-                        "Plugin " + plugin.getClass().getName() + " failed configureJob(): " + e.getMessage(),
-                        e);
+                        "Plugin " + plugin.getClass().getName() + " failed configureJob(): " + e.getMessage(), e);
             }
 
             attachAuditListener(job);
@@ -219,7 +218,8 @@ public class PluginRegistryService {
                 throw new PluginRegistrationException(
                         "Failed to register job \"" + name
                                 + "\" from plugin " + plugin.getClass().getName() + ": "
-                                + e.getMessage(), e);
+                                + e.getMessage(),
+                        e);
             }
 
             pluginsByJobName.put(name, plugin);

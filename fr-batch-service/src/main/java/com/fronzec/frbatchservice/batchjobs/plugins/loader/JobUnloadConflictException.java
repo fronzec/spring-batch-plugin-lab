@@ -7,11 +7,11 @@ package com.fronzec.frbatchservice.batchjobs.plugins.loader;
  */
 public class JobUnloadConflictException extends RuntimeException {
 
-  public JobUnloadConflictException(String message) {
-    super(message);
-  }
+    public JobUnloadConflictException(String message) {
+        super(message);
+    }
 
-  public JobUnloadConflictException(String message, Throwable cause) {
-    super(message, cause);
-  }
+    public JobUnloadConflictException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

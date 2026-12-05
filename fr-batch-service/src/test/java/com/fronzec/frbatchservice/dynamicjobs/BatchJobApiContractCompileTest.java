@@ -17,70 +17,70 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 class BatchJobApiContractCompileTest {
 
-  @Test
-  void shouldCompileAgainstBatchJobApi() {
-    BatchJobPlugin plugin = new DummyPlugin();
-    assertEquals("dummy-job", plugin.getJobName());
-    assertNotNull(plugin.getMetadata());
-  }
-
-  private static final class DummyPlugin implements BatchJobPlugin {
-    @Override
-    public String getJobName() {
-      return "dummy-job";
+    @Test
+    void shouldCompileAgainstBatchJobApi() {
+        BatchJobPlugin plugin = new DummyPlugin();
+        assertEquals("dummy-job", plugin.getJobName());
+        assertNotNull(plugin.getMetadata());
     }
 
-    @Override
-    public String getVersion() {
-      return "0.0.0";
-    }
-
-    @Override
-    public Job configureJob(
-        JobRepository jobRepository,
-        PlatformTransactionManager transactionManager,
-        ApplicationContext parentContext) {
-      return org.mockito.Mockito.mock(Job.class);
-    }
-
-    @Override
-    public Map<String, String> getDefaultParameters() {
-      return Map.of();
-    }
-
-    @Override
-    public List<String> getRequiredDependencies() {
-      return List.of();
-    }
-
-    @Override
-    public JobMetadata getMetadata() {
-      return new JobMetadata() {
+    private static final class DummyPlugin implements BatchJobPlugin {
         @Override
-        public String getDisplayName() {
-          return "Dummy Job";
+        public String getJobName() {
+            return "dummy-job";
         }
 
         @Override
-        public String getDescription() {
-          return "Dummy job used to validate compile-time API contract.";
+        public String getVersion() {
+            return "0.0.0";
         }
 
         @Override
-        public String getAuthor() {
-          return "fr-batch-service";
+        public Job configureJob(
+                JobRepository jobRepository,
+                PlatformTransactionManager transactionManager,
+                ApplicationContext parentContext) {
+            return org.mockito.Mockito.mock(Job.class);
         }
 
         @Override
-        public List<String> getTags() {
-          return List.of("test");
+        public Map<String, String> getDefaultParameters() {
+            return Map.of();
         }
 
         @Override
-        public Duration getEstimatedRuntime() {
-          return Duration.ZERO;
+        public List<String> getRequiredDependencies() {
+            return List.of();
         }
-      };
+
+        @Override
+        public JobMetadata getMetadata() {
+            return new JobMetadata() {
+                @Override
+                public String getDisplayName() {
+                    return "Dummy Job";
+                }
+
+                @Override
+                public String getDescription() {
+                    return "Dummy job used to validate compile-time API contract.";
+                }
+
+                @Override
+                public String getAuthor() {
+                    return "fr-batch-service";
+                }
+
+                @Override
+                public List<String> getTags() {
+                    return List.of("test");
+                }
+
+                @Override
+                public Duration getEstimatedRuntime() {
+                    return Duration.ZERO;
+                }
+            };
+        }
     }
-  }
 }
