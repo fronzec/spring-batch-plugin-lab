@@ -1,13 +1,8 @@
 /* 2024-2026 */
 package com.fronzec.frbatchservice.batchjobs.plugins.service;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -88,7 +83,8 @@ class JarUploadServiceTest {
   }
 
   @Test
-  @DisplayName("computes the persisted checksum from the stored file, never from the multipart stream")
+  @DisplayName(
+      "computes the persisted checksum from the stored file, never from the multipart stream")
   void uploadJar_checksumIsComputedFromStoredFile_notMultipartStream() throws IOException {
     byte[] jarBytes = minimalJar();
     MockMultipartFile file =
@@ -121,20 +117,22 @@ class JarUploadServiceTest {
           ArgumentCaptor.forClass(JobDefinitionEntity.class);
       verify(jobDefinitionRepository).save(captor.capture());
       storedPath = Path.of(captor.getValue().getJarFilePath());
-      assertEquals(
-          "disk-digest",
-          captor.getValue().getJarChecksum(),
-          "persisted checksum must be the digest of the stored file");
+      assertThat(captor.getValue().getJarChecksum())
+          .as("persisted checksum must be the digest of the stored file")
+          .isEqualTo("disk-digest");
 
       // The checksum was read from the persisted file, not from the upload stream.
       checksum.verify(() -> ChecksumUtil.computeSha256(storedPath));
       checksum.verify(() -> ChecksumUtil.computeSha256(any(MultipartFile.class)), never());
     }
 
-    assertTrue(Files.exists(storedPath), "JAR should be written to disk before hashing");
-    assertArrayEquals(
-        jarBytes, Files.readAllBytes(storedPath), "stored bytes should match the upload");
-    assertEquals("disk-digest", response.jarChecksum(), "response must expose the same checksum");
+    assertThat(storedPath).as("JAR should be written to disk before hashing").exists();
+    assertThat(Files.readAllBytes(storedPath))
+        .as("stored bytes should match the upload")
+        .containsExactly(jarBytes);
+    assertThat(response.jarChecksum())
+        .as("response must expose the same checksum")
+        .isEqualTo("disk-digest");
   }
 
   // ─── upload JAR storage ────────────────────────────────────────────────────
@@ -160,12 +158,12 @@ class JarUploadServiceTest {
         service.uploadJar(
             replacementFile(jarBytes), "test-job", "1.0.0", "com.example.MyPlugin");
 
-    assertTrue(
-        response.jarFileName().matches("test-job-1\\.0\\.0-[0-9a-f]{8}\\.jar"),
-        response.jarFileName());
-    assertArrayEquals(jarBytes, Files.readAllBytes(jarDir.resolve(response.jarFileName())));
-    assertArrayEquals(
-        "existing".getBytes(), Files.readAllBytes(existing), "existing JAR must be untouched");
+    assertThat(response.jarFileName()).matches("test-job-1\\.0\\.0-[0-9a-f]{8}\\.jar");
+    assertThat(Files.readAllBytes(jarDir.resolve(response.jarFileName())))
+        .containsExactly(jarBytes);
+    assertThat(Files.readAllBytes(existing))
+        .as("existing JAR must be untouched")
+        .containsExactly("existing".getBytes());
   }
 
   @Test
@@ -180,15 +178,14 @@ class JarUploadServiceTest {
     when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
         .thenThrow(new DataIntegrityViolationException("uk_job_name"));
 
-    assertThrows(
-        DuplicateJobDefinitionException.class,
-        () ->
-            service.uploadJar(
-                replacementFile(minimalJar()), "test-job", "1.0.0", "com.example.MyPlugin"));
+    assertThrows(DuplicateJobDefinitionException.class, () ->
+        service.uploadJar(
+            replacementFile(minimalJar()), "test-job", "1.0.0", "com.example.MyPlugin"));
 
-    assertArrayEquals(
-        "winner".getBytes(), Files.readAllBytes(winnerJar), "the winner's JAR must be untouched");
-    assertEquals(1, filesIn(jarDir), "the losing upload must leave no file of its own");
+    assertThat(Files.readAllBytes(winnerJar))
+        .as("the winner's JAR must be untouched")
+        .containsExactly("winner".getBytes());
+    assertThat(filesIn(jarDir)).as("the losing upload must leave no file of its own").isOne();
   }
 
   @Test
@@ -202,16 +199,14 @@ class JarUploadServiceTest {
     when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
         .thenThrow(new DataAccessResourceFailureException("connection lost"));
 
-    assertThrows(
-        DataAccessResourceFailureException.class,
-        () ->
-            service.uploadJar(
-                replacementFile(jarBytes), "test-job", "1.0.0", "com.example.MyPlugin"));
+    assertThrows(DataAccessResourceFailureException.class, () ->
+        service.uploadJar(
+            replacementFile(jarBytes), "test-job", "1.0.0", "com.example.MyPlugin"));
 
     try (Stream<Path> files = Files.list(jarDir)) {
       List<Path> stored = files.toList();
-      assertEquals(1, stored.size(), "the JAR a committed definition may reference must be kept");
-      assertArrayEquals(jarBytes, Files.readAllBytes(stored.get(0)));
+      assertThat(stored).as("the JAR a committed definition may reference must be kept").hasSize(1);
+      assertThat(Files.readAllBytes(stored.get(0))).containsExactly(jarBytes);
     }
   }
 
@@ -277,17 +272,16 @@ class JarUploadServiceTest {
           try {
             upload.get(10, TimeUnit.SECONDS);
           } catch (ExecutionException e) {
-            assertInstanceOf(DuplicateJobDefinitionException.class, e.getCause());
+            assertThat(e.getCause()).isInstanceOf(DuplicateJobDefinitionException.class);
             duplicates++;
           }
         }
-        assertEquals(1, duplicates, "exactly one upload must lose the race");
+        assertThat(duplicates).as("exactly one upload must lose the race").isOne();
         Path winnerJar = Path.of(winner.get().getJarFilePath());
-        assertEquals(
-            winner.get().getJarChecksum(),
-            ChecksumUtil.computeSha256(winnerJar),
-            "the winner's JAR must hold its own bytes");
-        assertEquals(1, filesIn(dir), "the losing upload must leave no file of its own");
+        assertThat(ChecksumUtil.computeSha256(winnerJar))
+            .as("the winner's JAR must hold its own bytes")
+            .isEqualTo(winner.get().getJarChecksum());
+        assertThat(filesIn(dir)).as("the losing upload must leave no file of its own").isOne();
       } finally {
         pool.shutdownNow();
       }
@@ -310,13 +304,11 @@ class JarUploadServiceTest {
     when(jarSignatureVerifier.verify(any()))
         .thenReturn(new SignatureResult(false, null, List.of("unsigned")));
 
-    assertThrows(
-        InvalidJarException.class,
-        () ->
-            strictService.uploadJar(
-                replacementFile(minimalJar()), "test-job", "1.0.0", "com.example.MyPlugin"));
+    assertThrows(InvalidJarException.class, () ->
+        strictService.uploadJar(
+            replacementFile(minimalJar()), "test-job", "1.0.0", "com.example.MyPlugin"));
 
-    assertEquals(0, filesIn(jarDir), "a rejected upload must leave no file");
+    assertThat(filesIn(jarDir)).as("a rejected upload must leave no file").isZero();
     verify(jobDefinitionRepository, never()).save(any());
   }
 
@@ -338,16 +330,19 @@ class JarUploadServiceTest {
         service.storeReplacementJar(
             replacementFile(jarBytes), "test-job", "1.0.0", "com.example.MyPlugin");
 
-    assertNotEquals(currentJar, first.path());
-    assertNotEquals(first.path(), second.path(), "each replacement must get a unique file name");
-    assertTrue(
-        first.path().getFileName().toString().matches("test-job-1\\.0\\.0-[0-9a-f]{8}\\.jar"),
-        first.path().toString());
-    assertEquals(jarDir.toAbsolutePath().normalize(), first.path().getParent());
-    assertArrayEquals(jarBytes, Files.readAllBytes(first.path()));
-    assertArrayEquals(
-        "current".getBytes(), Files.readAllBytes(currentJar), "current JAR must be untouched");
-    assertEquals(ChecksumUtil.computeSha256(first.path()), first.checksum());
+    assertThat(first.path()).isNotEqualTo(currentJar);
+    assertThat(second.path())
+        .as("each replacement must get a unique file name")
+        .isNotEqualTo(first.path());
+    assertThat(first.path().getFileName().toString())
+        .as(first.path().toString())
+        .matches("test-job-1\\.0\\.0-[0-9a-f]{8}\\.jar");
+    assertThat(first.path()).hasParentRaw(jarDir.toAbsolutePath().normalize());
+    assertThat(Files.readAllBytes(first.path())).containsExactly(jarBytes);
+    assertThat(Files.readAllBytes(currentJar))
+        .as("current JAR must be untouched")
+        .containsExactly("current".getBytes());
+    assertThat(first.checksum()).isEqualTo(ChecksumUtil.computeSha256(first.path()));
     verifyNoInteractions(jobDefinitionRepository, auditService);
   }
 
@@ -355,14 +350,12 @@ class JarUploadServiceTest {
   @DisplayName("rejects a replacement JAR that does not contain the main class and stores nothing")
   void storeReplacementJar_missingMainClassEntry_rejectsAndLeavesNoFile() throws IOException {
     InvalidJarException ex =
-        assertThrows(
-            InvalidJarException.class,
-            () ->
-                service.storeReplacementJar(
-                    replacementFile(minimalJar()), "test-job", "2.0.0", "com.example.Other"));
+        assertThrows(InvalidJarException.class, () ->
+            service.storeReplacementJar(
+                replacementFile(minimalJar()), "test-job", "2.0.0", "com.example.Other"));
 
-    assertTrue(ex.getMessage().contains("com.example.Other"), ex.getMessage());
-    assertEquals(0, filesIn(jarDir));
+    assertThat(ex).hasMessageContaining("com.example.Other");
+    assertThat(filesIn(jarDir)).isZero();
     verifyNoInteractions(jarSignatureVerifier);
   }
 
@@ -376,7 +369,7 @@ class JarUploadServiceTest {
         InvalidJarException.class,
         () -> service.storeReplacementJar(notAJar, "test-job", "2.0.0", "com.example.MyPlugin"));
 
-    assertEquals(0, filesIn(jarDir));
+    assertThat(filesIn(jarDir)).isZero();
     verifyNoInteractions(jarSignatureVerifier);
   }
 
@@ -396,14 +389,12 @@ class JarUploadServiceTest {
         .thenReturn(new SignatureResult(false, null, List.of("unsigned")));
 
     InvalidJarException ex =
-        assertThrows(
-            InvalidJarException.class,
-            () ->
-                strictService.storeReplacementJar(
-                    replacementFile(minimalJar()), "test-job", "2.0.0", "com.example.MyPlugin"));
+        assertThrows(InvalidJarException.class, () ->
+            strictService.storeReplacementJar(
+                replacementFile(minimalJar()), "test-job", "2.0.0", "com.example.MyPlugin"));
 
-    assertTrue(ex.getMessage().contains("strict"), ex.getMessage());
-    assertEquals(0, filesIn(jarDir));
+    assertThat(ex).hasMessageContaining("strict");
+    assertThat(filesIn(jarDir)).isZero();
   }
 
   // ─── auto-approval ─────────────────────────────────────────────────────────
@@ -423,7 +414,7 @@ class JarUploadServiceTest {
             jarDir.toString());
     JobDefinitionEntity entity = new JobDefinitionEntity();
 
-    assertTrue(autoApproveService.autoApproveIfEnabled(entity));
+    assertThat(autoApproveService.autoApproveIfEnabled(entity)).isTrue();
 
     verify(autoApprove).approve(entity);
     verify(jobDefinitionRepository).save(entity);
@@ -432,7 +423,7 @@ class JarUploadServiceTest {
   @Test
   @DisplayName("leaves a definition untouched when auto-approval is not configured")
   void autoApproveIfEnabled_withoutConfig_returnsFalseWithoutSaving() {
-    assertFalse(service.autoApproveIfEnabled(new JobDefinitionEntity()));
+    assertThat(service.autoApproveIfEnabled(new JobDefinitionEntity())).isFalse();
 
     verifyNoInteractions(jobDefinitionRepository);
   }
@@ -447,14 +438,12 @@ class JarUploadServiceTest {
     when(failingFile.getInputStream()).thenAnswer(invocation -> failingAfter(jarBytes, 16));
 
     RuntimeException ex =
-        assertThrows(
-            RuntimeException.class,
-            () ->
-                service.storeReplacementJar(
-                    failingFile, "test-job", "2.0.0", "com.example.MyPlugin"));
+        assertThrows(RuntimeException.class, () ->
+            service.storeReplacementJar(
+                failingFile, "test-job", "2.0.0", "com.example.MyPlugin"));
 
-    assertTrue(ex.getMessage().contains("Failed to store JAR"), ex.getMessage());
-    assertEquals(0, filesIn(jarDir), "no partial replacement JAR may remain");
+    assertThat(ex).hasMessageContaining("Failed to store JAR");
+    assertThat(filesIn(jarDir)).as("no partial replacement JAR may remain").isZero();
   }
 
   @Test
@@ -467,17 +456,14 @@ class JarUploadServiceTest {
     try (MockedStatic<UUID> uuid = mockStatic(UUID.class)) {
       uuid.when(UUID::randomUUID).thenReturn(fixed);
 
-      assertThrows(
-          RuntimeException.class,
-          () ->
-              service.storeReplacementJar(
-                  replacementFile(minimalJar()), "test-job", "2.0.0", "com.example.MyPlugin"));
+      assertThrows(RuntimeException.class, () ->
+          service.storeReplacementJar(
+              replacementFile(minimalJar()), "test-job", "2.0.0", "com.example.MyPlugin"));
     }
 
-    assertArrayEquals(
-        "someone-else".getBytes(),
-        Files.readAllBytes(existing),
-        "a colliding file that this call did not write must be kept");
+    assertThat(Files.readAllBytes(existing))
+        .as("a colliding file that this call did not write must be kept")
+        .containsExactly("someone-else".getBytes());
   }
 
   /** Returns a stream that yields the first {@code limit} bytes and then throws. */
