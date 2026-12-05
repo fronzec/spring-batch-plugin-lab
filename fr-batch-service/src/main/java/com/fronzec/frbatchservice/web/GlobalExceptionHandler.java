@@ -103,6 +103,18 @@ public class GlobalExceptionHandler {
   }
 
   /**
+   * Maps {@link RemovedRequestParameterException} — a request that sends a parameter the
+   * endpoint no longer supports — to {@code 400 Bad Request}.
+   */
+  @ExceptionHandler(RemovedRequestParameterException.class)
+  public ResponseEntity<ErrorResponse> handleRemovedParameter(
+      RemovedRequestParameterException ex, HttpServletRequest request) {
+    log.warn("Removed request parameter: {}", ex.getMessage());
+    return ResponseEntity.badRequest()
+        .body(buildError(400, "Bad Request", ex.getMessage(), request));
+  }
+
+  /**
    * Maps {@link JobUnloadConflictException} — a job with running executions where
    * {@code force} was not requested — to {@code 409 Conflict}.
    */

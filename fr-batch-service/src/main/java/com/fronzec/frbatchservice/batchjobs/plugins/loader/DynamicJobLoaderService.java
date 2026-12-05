@@ -484,8 +484,8 @@ public class DynamicJobLoaderService {
    *
    * <p>Before anything is unloaded, a definition with execution history in {@code
    * job_executions_audit} is rejected with {@link JobDeleteConflictException}; such definitions
-   * should be disabled instead. {@code force=true} does not bypass this guard: it only skips the
-   * running-execution guard, and it does not stop running executions.
+   * should be disabled instead. A job with running executions is rejected the same way, before it
+   * is unloaded. There is no way to bypass either guard.
    *
    * <p>The lifecycle lock is JVM-local, so an execution started on another instance can write
    * history after this guard passed. The delete then fails on the {@code job_executions_audit}
@@ -500,25 +500,22 @@ public class DynamicJobLoaderService {
    * failure audit and propagates the original exception.
    *
    * @param definitionId the database ID of the job definition to delete
-   * @param force if {@code true}, skip the running-execution guard
    * @throws NoSuchElementException if the definition does not exist
-   * @throws JobDeleteConflictException if the definition has execution history, regardless of
-   *     {@code force}; nothing is unloaded or deleted, unless the history appeared during the
+   * @throws JobDeleteConflictException if the definition has execution history or the job has
+   *     running executions; nothing is unloaded or deleted, unless the history appeared during the
    *     delete, in which case the plugin stays unloaded and nothing is deleted
-   * @throws JobUnloadConflictException if the job has running executions and {@code force} is
-   *     {@code false}; nothing is deleted
    * @throws org.springframework.dao.DataAccessException if the database delete fails; the
    *     transaction is rolled back and the JAR file is kept
    */
-  public void deleteJob(Long definitionId, boolean force) {
+  public void deleteJob(Long definitionId) {
     if (jobDefinitionRepository.findById(definitionId).isEmpty()) {
       throw new NoSuchElementException("Job definition not found for id: " + definitionId);
     }
-    withDefinitionLock(definitionId, () -> doDeleteJob(definitionId, force));
+    withDefinitionLock(definitionId, () -> doDeleteJob(definitionId));
   }
 
   /** Performs the actual delete while the caller owns the per-definition lifecycle lock. */
-  private void doDeleteJob(Long definitionId, boolean force) {
+  private void doDeleteJob(Long definitionId) {
     JobDefinitionEntity entity =
         jobDefinitionRepository
             .findById(definitionId)
@@ -532,7 +529,6 @@ public class DynamicJobLoaderService {
     boolean unloaded = false;
     try {
       // History guard runs before unload so a rejected delete leaves the plugin untouched.
-      // force only bypasses the running-execution guard, never this one.
       if (jobExecutionAuditRepository.existsByJobDefinitionId(definitionId)) {
         throw new JobDeleteConflictException(
             "Job definition \""
@@ -542,9 +538,21 @@ public class DynamicJobLoaderService {
                 + ") has execution history and cannot be deleted; disable it instead"
                 + " (PUT /jobs/definitions/"
                 + definitionId
-                + "/disable). force=true does not bypass this check.");
+                + "/disable).");
       }
-      doUnloadJob(definitionId, force);
+      try {
+        doUnloadJob(definitionId, false);
+      } catch (JobUnloadConflictException e) {
+        // The unload message points at force, which delete does not offer.
+        throw new JobDeleteConflictException(
+            "Job definition \""
+                + jobName
+                + "\" (id="
+                + definitionId
+                + ") has running execution(s) and cannot be deleted; wait for them to finish,"
+                + " then retry.",
+            e);
+      }
       unloaded = true;
       // doUnloadJob persisted the entity as UNLOADED, so delete by id inside the transaction
       // instead of deleting the now-stale instance read above.
@@ -564,10 +572,9 @@ public class DynamicJobLoaderService {
                   + " JAR were kept."
               : "Nothing was deleted.";
       log.error(
-          "Failed to delete job definition id={} jobName='{}' force={}: {}",
+          "Failed to delete job definition id={} jobName='{}': {}",
           definitionId,
           jobName,
-          force,
           e.getMessage(),
           e);
       auditService.logEvent(
@@ -577,9 +584,7 @@ public class DynamicJobLoaderService {
               AuditService.currentUserId(),
               "Delete failed for job definition id="
                   + definitionId
-                  + " (force="
-                  + force
-                  + "): "
+                  + ": "
                   + e.getMessage()
                   + ". "
                   + outcome,
@@ -595,7 +600,7 @@ public class DynamicJobLoaderService {
             AuditEventType.JOB_DELETED,
             jobName,
             AuditService.currentUserId(),
-            "Job definition deleted: id=" + definitionId + " (force=" + force + "); " + jarOutcome,
+            "Job definition deleted: id=" + definitionId + "; " + jarOutcome,
             AuditEvent.SUCCESS,
             LocalDateTime.now()));
   }

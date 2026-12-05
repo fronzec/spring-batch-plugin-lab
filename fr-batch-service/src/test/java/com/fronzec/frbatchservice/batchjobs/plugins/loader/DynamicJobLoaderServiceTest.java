@@ -34,8 +34,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.job.Job;
@@ -580,7 +578,7 @@ class DynamicJobLoaderServiceTest {
         .when(transactionManager)
         .commit(any());
 
-    service.deleteJob(40L, false);
+    service.deleteJob(40L);
 
     InOrder order =
         inOrder(pluginRegistryService, jobParameterTemplateRepository, jobDefinitionRepository,
@@ -608,7 +606,7 @@ class DynamicJobLoaderServiceTest {
     when(jobRepository.findRunningJobExecutions("delete-unloaded-job"))
         .thenReturn(Collections.emptySet());
 
-    service.deleteJob(41L, false);
+    service.deleteJob(41L);
 
     verify(jobParameterTemplateRepository).deleteByJobDefinitionId(41L);
     verify(jobDefinitionRepository).deleteById(41L);
@@ -617,7 +615,7 @@ class DynamicJobLoaderServiceTest {
   }
 
   @Test
-  void deleteJob_runningExecutionsWithoutForce_throwsConflictAndDeletesNothing() throws Exception {
+  void deleteJob_runningExecutions_throwsDeleteConflictAndDeletesNothing() throws Exception {
     JobDefinitionEntity entity = createEntity(42L, "delete-running-job", true, LoadResult.LOADED);
     DynamicJobClassLoader classLoader = mock(DynamicJobClassLoader.class);
     classLoadersOf(service).put(42L, classLoader);
@@ -627,7 +625,11 @@ class DynamicJobLoaderServiceTest {
     when(jobRepository.findRunningJobExecutions("delete-running-job"))
         .thenReturn(Set.of(mock(JobExecution.class)));
 
-    assertThrows(JobUnloadConflictException.class, () -> service.deleteJob(42L, false));
+    JobDeleteConflictException ex =
+        assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(42L));
+    assertTrue(ex.getMessage().contains("running execution"), ex.getMessage());
+    assertTrue(ex.getMessage().contains("wait"), ex.getMessage());
+    assertFalse(ex.getMessage().contains("force"), ex.getMessage());
 
     verify(pluginRegistryService, never()).unregisterDynamicPlugin(any());
     verify(classLoader, never()).cleanup();
@@ -642,10 +644,8 @@ class DynamicJobLoaderServiceTest {
     assertTrue(deleted.details().contains("running execution"), deleted.details());
   }
 
-  @ParameterizedTest(name = "force={0}")
-  @ValueSource(booleans = {false, true})
-  void deleteJob_executionHistory_throwsDeleteConflictBeforeUnloadEvenWhenForced(boolean force)
-      throws Exception {
+  @Test
+  void deleteJob_executionHistory_throwsDeleteConflictBeforeUnload() throws Exception {
     JobDefinitionEntity entity = createEntity(48L, "delete-history-job", true, LoadResult.LOADED);
     DynamicJobClassLoader classLoader = mock(DynamicJobClassLoader.class);
     classLoadersOf(service).put(48L, classLoader);
@@ -654,7 +654,7 @@ class DynamicJobLoaderServiceTest {
     when(jobExecutionAuditRepository.existsByJobDefinitionId(48L)).thenReturn(true);
 
     JobDeleteConflictException ex =
-        assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(48L, force));
+        assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(48L));
     assertTrue(ex.getMessage().contains("execution history"), ex.getMessage());
     assertTrue(ex.getMessage().contains("disable"), ex.getMessage());
 
@@ -677,21 +677,6 @@ class DynamicJobLoaderServiceTest {
   }
 
   @Test
-  void deleteJob_runningExecutionsWithForce_deletesWithoutTouchingExecutions() {
-    JobDefinitionEntity entity = createEntity(43L, "delete-forced-job", true, LoadResult.LOADED);
-
-    when(jobDefinitionRepository.findById(43L)).thenReturn(Optional.of(entity));
-    when(jobExecutionAuditRepository.existsByJobDefinitionId(43L)).thenReturn(false);
-
-    service.deleteJob(43L, true);
-
-    verify(pluginRegistryService).unregisterDynamicPlugin("delete-forced-job");
-    verify(jobDefinitionRepository).deleteById(43L);
-    verifyNoInteractions(jobRepository);
-    assertEquals(AuditEvent.SUCCESS, singleDeletedAuditEvent().outcome());
-  }
-
-  @Test
   void deleteJob_missingJar_succeeds() {
     JobDefinitionEntity entity = createEntity(44L, "delete-missing-jar-job", true, null);
     String missingJar = tempDir.resolve("already-gone.jar").toString();
@@ -700,7 +685,7 @@ class DynamicJobLoaderServiceTest {
     when(jobDefinitionRepository.findById(44L)).thenReturn(Optional.of(entity));
     when(jobExecutionAuditRepository.existsByJobDefinitionId(44L)).thenReturn(false);
 
-    service.deleteJob(44L, true);
+    service.deleteJob(44L);
 
     verify(jobDefinitionRepository).deleteById(44L);
     AuditEvent deleted = singleDeletedAuditEvent();
@@ -721,7 +706,7 @@ class DynamicJobLoaderServiceTest {
     when(jobDefinitionRepository.findById(45L)).thenReturn(Optional.of(entity));
     when(jobExecutionAuditRepository.existsByJobDefinitionId(45L)).thenReturn(false);
 
-    assertDoesNotThrow(() -> service.deleteJob(45L, true));
+    assertDoesNotThrow(() -> service.deleteJob(45L));
 
     verify(jobDefinitionRepository).deleteById(45L);
     assertTrue(Files.exists(undeletable));
@@ -741,7 +726,7 @@ class DynamicJobLoaderServiceTest {
     doThrow(failure).when(jobDefinitionRepository).deleteById(46L);
 
     DataIntegrityViolationException thrown =
-        assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(46L, true));
+        assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(46L));
 
     assertSame(failure, thrown);
     verify(transactionManager).rollback(any());
@@ -767,7 +752,7 @@ class DynamicJobLoaderServiceTest {
     doThrow(failure).when(jobDefinitionRepository).deleteById(49L);
 
     JobDeleteConflictException thrown =
-        assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(49L, true));
+        assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(49L));
 
     assertSame(failure, thrown.getCause());
     assertTrue(thrown.getMessage().contains("execution history"), thrown.getMessage());
@@ -803,7 +788,7 @@ class DynamicJobLoaderServiceTest {
     doThrow(failure).when(jobDefinitionRepository).deleteById(50L);
 
     DataIntegrityViolationException thrown =
-        assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(50L, true));
+        assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(50L));
 
     assertSame(failure, thrown);
     assertTrue(List.of(thrown.getSuppressed()).contains(readFailure));
@@ -817,7 +802,7 @@ class DynamicJobLoaderServiceTest {
   void deleteJob_nonexistentId_throwsNotFoundAndRetainsNoLock() throws Exception {
     when(jobDefinitionRepository.findById(999L)).thenReturn(Optional.empty());
 
-    assertThrows(NoSuchElementException.class, () -> service.deleteJob(999L, false));
+    assertThrows(NoSuchElementException.class, () -> service.deleteJob(999L));
 
     assertTrue(lifecycleLocksOf(service).isEmpty());
     verify(jobDefinitionRepository, never()).deleteById(any());
@@ -855,7 +840,7 @@ class DynamicJobLoaderServiceTest {
 
     ExecutorService pool = Executors.newFixedThreadPool(2);
     try {
-      Future<?> delete = pool.submit(() -> service.deleteJob(47L, true));
+      Future<?> delete = pool.submit(() -> service.deleteJob(47L));
       assertTrue(dbDeleteEntered.await(5, TimeUnit.SECONDS));
 
       Future<?> concurrentUnload = pool.submit(() -> service.unloadJob(47L, true));

@@ -197,11 +197,12 @@ ______________________________________________________________________
 ### Rollback Plan
 
 - [ ] **Plugin rollback procedure**: If a loaded plugin causes issues:
-  1. `DELETE /jobs/definitions/{id}?force=true` — unload the problematic plugin and remove the
-     definition in one operation (running executions are not stopped; the JAR is deleted after the
-     database commit, and an orphan JAR is logged and named in the `JOB_DELETED` audit)
-  1. If DELETE returns `409` because the definition has execution history (`force=true` does not
-     bypass this), keep the definition and replace its JAR in place instead:
+  1. `DELETE /jobs/definitions/{id}` — unload the problematic plugin and remove the definition in
+     one operation (the JAR is deleted after the database commit, and an orphan JAR is logged and
+     named in the `JOB_DELETED` audit). It returns `409` while executions are running; wait for
+     them to finish, or stop them first with `POST /jobs/stop-all`.
+  1. If DELETE returns `409` because the definition has execution history, keep the definition and
+     replace its JAR in place instead:
      `PUT /jobs/definitions/{id}/jar` with the previous working JAR (`file`, `version`,
      `mainClassName`). It returns `409` while executions are running; wait for them to finish. The
      definition keeps its ID and execution history, stays unloaded, and its approval is reset to

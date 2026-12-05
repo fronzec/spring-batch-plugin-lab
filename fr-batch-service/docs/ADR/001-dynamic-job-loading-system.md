@@ -729,22 +729,21 @@ public class JobManagementController {
         return ResponseEntity.ok(JobDefinitionDto.from(jobDef));
     }
 
-    // Implemented as DELETE /jobs/definitions/{id}[?force=true] -> 204 No Content,
-    // delegating to DynamicJobLoaderService.deleteJob(id, force).
+    // Implemented as DELETE /jobs/definitions/{id} -> 204 No Content, delegating to
+    // DynamicJobLoaderService.deleteJob(id). The former force parameter is rejected with 400.
     @DeleteMapping("/definitions/{id}")
-    public ResponseEntity<Void> deleteDefinition(
-            @PathVariable long id, @RequestParam(defaultValue = "false") boolean force) {
-        jobLoaderService.deleteJob(id, force);
+    public ResponseEntity<Void> deleteDefinition(@PathVariable long id) {
+        jobLoaderService.deleteJob(id);
         return ResponseEntity.noContent().build();
     }
 }
 
-// DynamicJobLoaderService.deleteJob(id, force), all under the per-definition lifecycle lock:
+// DynamicJobLoaderService.deleteJob(id), all under the per-definition lifecycle lock:
 //   1. Unknown id -> NoSuchElementException (404).
 //   2. Execution history in job_executions_audit -> JobDeleteConflictException (409) before
-//      anything is unloaded; force=true does not bypass it. Disable the definition instead.
-//   3. Unload (reuses the unload path): running executions without force -> 409, nothing
-//      deleted; force=true skips the guard but does not stop running executions.
+//      anything is unloaded. Disable the definition instead.
+//   3. Unload (reuses the unload path, never forced): running executions ->
+//      JobDeleteConflictException (409), nothing unloaded or deleted.
 //   4. One transaction: delete parameter templates, then the definition row.
 //   5. After commit: Files.deleteIfExists(jar). A missing JAR is fine; an I/O failure still
 //      succeeds, logs WARN, and names the orphan JAR in the audit detail.
