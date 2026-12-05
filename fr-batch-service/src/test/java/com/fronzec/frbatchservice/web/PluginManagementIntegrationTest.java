@@ -42,7 +42,8 @@ import org.springframework.web.context.WebApplicationContext;
  * {@link GlobalExceptionHandler} where feasible in the MockMvc layer.
  *
  * <p>Tests are ordered via {@link Order} to build on each other: upload first,
- * read and mutate in the middle, delete last.
+ * read and mutate in the middle, delete last. Order values leave gaps of 10, so a
+ * new test fits between two existing ones without renumbering.
  *
  * <p>MockMvc bypasses the servlet container, so the context-path
  * ({@code /api/batch-service}) is NOT prepended to request URIs.
@@ -105,7 +106,7 @@ class PluginManagementIntegrationTest {
     // ─── happy path: upload ────────────────────────────────────────────────────
 
     @Test
-    @Order(1)
+    @Order(10)
     void uploadValidJar_returnsCreatedWithMetadata() throws Exception {
         MockMultipartFile jarFile = testJar("test-plugin.jar");
 
@@ -135,7 +136,7 @@ class PluginManagementIntegrationTest {
     // ─── error: invalid file ───────────────────────────────────────────────────
 
     @Test
-    @Order(2)
+    @Order(20)
     void uploadNonJarFile_returnsBadRequest() throws Exception {
         MockMultipartFile nonJar = new MockMultipartFile(
                 "file",
@@ -159,7 +160,7 @@ class PluginManagementIntegrationTest {
     // ─── error: duplicate job name ─────────────────────────────────────────────
 
     @Test
-    @Order(3)
+    @Order(30)
     void uploadDuplicateJobName_returnsConflict() throws Exception {
         MockMultipartFile jarFile = testJar("duplicate.jar");
 
@@ -178,7 +179,7 @@ class PluginManagementIntegrationTest {
     // ─── list definitions ──────────────────────────────────────────────────────
 
     @Test
-    @Order(4)
+    @Order(40)
     void listDefinitions_includesUploadedDefinition() throws Exception {
         mockMvc.perform(get(JOBS_BASE + "/definitions"))
                 .andExpect(status().isOk())
@@ -189,7 +190,7 @@ class PluginManagementIntegrationTest {
     // ─── get single definition ─────────────────────────────────────────────────
 
     @Test
-    @Order(5)
+    @Order(50)
     void getDefinitionById_returnsDefinition() throws Exception {
         mockMvc.perform(get(JOBS_BASE + "/definitions/" + createdDefinitionId))
                 .andExpect(status().isOk())
@@ -200,7 +201,7 @@ class PluginManagementIntegrationTest {
     }
 
     @Test
-    @Order(6)
+    @Order(60)
     void getDefinitionByNonExistentId_returnsNotFound() throws Exception {
         mockMvc.perform(get(JOBS_BASE + "/definitions/99999")).andExpect(status().isNotFound());
     }
@@ -208,7 +209,7 @@ class PluginManagementIntegrationTest {
     // ─── enable / disable ──────────────────────────────────────────────────────
 
     @Test
-    @Order(7)
+    @Order(70)
     void enableDefinition_flipsEnabledToTrue() throws Exception {
         mockMvc.perform(put(JOBS_BASE + "/definitions/" + createdDefinitionId + "/enable"))
                 .andExpect(status().isOk())
@@ -216,7 +217,7 @@ class PluginManagementIntegrationTest {
     }
 
     @Test
-    @Order(8)
+    @Order(80)
     void disableDefinition_flipsEnabledToFalse() throws Exception {
         mockMvc.perform(put(JOBS_BASE + "/definitions/" + createdDefinitionId + "/disable"))
                 .andExpect(status().isOk())
@@ -226,7 +227,7 @@ class PluginManagementIntegrationTest {
     // ─── delete ────────────────────────────────────────────────────────────────
 
     @Test
-    @Order(9)
+    @Order(90)
     void deleteDefinition_returnsNoContent_andSubsequentGetReturnsNotFound() throws Exception {
         mockMvc.perform(delete(JOBS_BASE + "/definitions/" + createdDefinitionId))
                 .andExpect(status().isNoContent());
@@ -244,7 +245,7 @@ class PluginManagementIntegrationTest {
     // ─── merged plugins endpoint ───────────────────────────────────────────────
 
     @Test
-    @Order(10)
+    @Order(100)
     void getPlugins_returnsMergedResponse_withClasspathPlugins() throws Exception {
         // This test runs AFTER the upload was deleted, so only classpath plugins remain.
         mockMvc.perform(get(JOBS_BASE + "/plugins"))
@@ -266,7 +267,7 @@ class PluginManagementIntegrationTest {
     private GlobalExceptionHandler globalExceptionHandler;
 
     @Test
-    @Order(11)
+    @Order(110)
     void maxUploadSizeExceeded_handlerReturnsPayloadTooLarge() {
         // Construct the exception as the container would throw it.
         org.springframework.web.multipart.MaxUploadSizeExceededException ex =
@@ -286,7 +287,7 @@ class PluginManagementIntegrationTest {
     // ─── auto-approval persistence ──────────────────────────────────────────────
 
     @Test
-    @Order(12)
+    @Order(120)
     void uploadUnderNonProductionProfile_persistsAutoApproval() throws Exception {
         // Under any non-production profile, AutoApproveConfig (@Profile("!production"))
         // auto-approves uploads. The approval must be PERSISTED, so a fresh read from
@@ -321,7 +322,7 @@ class PluginManagementIntegrationTest {
     // ─── JAR replacement ────────────────────────────────────────────────────────
 
     @Test
-    @Order(13)
+    @Order(130)
     void replaceJarUnderNonProductionProfile_keepsIdAndReappliesAutoApproval() throws Exception {
         String jobName = "replace-auto-approve-job";
         String uploadBody = mockMvc.perform(multipart(JOBS_BASE + "/upload")
@@ -365,7 +366,7 @@ class PluginManagementIntegrationTest {
     }
 
     @Test
-    @Order(14)
+    @Order(140)
     void replaceJarWithoutMainClassEntry_returnsBadRequest() throws Exception {
         JobDefinitionEntity existing = jobDefinitionRepository
                 .findByJobName("replace-auto-approve-job")

@@ -65,6 +65,10 @@ import org.springframework.web.context.WebApplicationContext;
  * <p>Uses {@code @TestInstance(PER_CLASS)} so that {@code @AfterAll} can access autowired beans
  * for cleanup. This prevents H2 in-memory DB leakage ({@code DB_CLOSE_DELAY=-1}) across test
  * classes.
+ *
+ * <p>The tests share one definition and run in {@code @Order}. Order values leave gaps of 10, so a
+ * new test fits between two existing ones without renumbering. Comments refer to other tests by
+ * method name, never by position.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @ActiveProfiles("test")
@@ -111,7 +115,7 @@ class DynamicJobLoadingIntegrationTest {
 
     @Autowired
     private DynamicJobLoaderService loaderService;
-    // Spy keeps the real repository behaviour; test 20 stubs one call to simulate a race.
+    // Spy keeps the real repository behaviour; deleteRacingExecutionStart stubs one call to simulate a race.
     @MockitoSpyBean
     private JobExecutionAuditRepository jobExecutionAuditRepository;
 
@@ -264,10 +268,10 @@ class DynamicJobLoadingIntegrationTest {
         return singleAuditRow(jobExecutionId); // fails with a descriptive message, or returns the row
     }
 
-    /* ── 1. Upload valid plugin ────────────────────────────────────────────── */
+    /* ── Upload valid plugin ───────────────────────────────────────────────── */
 
     @Test
-    @Order(1)
+    @Order(10)
     void uploadValidJar_returnsCreated() throws Exception {
         MockMultipartFile jarFile = testJar();
 
@@ -292,20 +296,20 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(definitionId).isPositive();
     }
 
-    /* ── 2. Enable the definition ──────────────────────────────────────────── */
+    /* ── Enable the definition ─────────────────────────────────────────────── */
 
     @Test
-    @Order(2)
+    @Order(20)
     void enableDefinition_setsEnabledTrue() throws Exception {
         mockMvc.perform(put(JOBS_BASE + "/definitions/" + definitionId + "/enable"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(true));
     }
 
-    /* ── 3. Approve the definition ────────────────────────────────────────── */
+    /* ── Approve the definition ───────────────────────────────────────────── */
 
     @Test
-    @Order(3)
+    @Order(30)
     void approveDefinition_setsApproved() throws Exception {
         // The approvedBy field in the request body is accepted for backward compatibility
         // but intentionally ignored — the controller derives the approver from the
@@ -320,10 +324,10 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.approved_at").exists());
     }
 
-    /* ── 4. Load valid plugin → 200 LOADED ─────────────────────────────────── */
+    /* ── Load valid plugin → 200 LOADED ────────────────────────────────────── */
 
     @Test
-    @Order(4)
+    @Order(40)
     void loadValidPlugin_returnsLoaded() throws Exception {
         mockMvc.perform(post(JOBS_BASE + "/definitions/" + definitionId + "/load"))
                 .andExpect(status().isOk())
@@ -332,10 +336,10 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Successfully loaded"));
     }
 
-    /* ── 5. Load non-existent definition → 404 ────────────────────────────── */
+    /* ── Load non-existent definition → 404 ───────────────────────────────── */
 
     @Test
-    @Order(5)
+    @Order(50)
     void loadNonExistentDefinition_returnsNotFound() throws Exception {
         mockMvc.perform(post(JOBS_BASE + "/definitions/99999/load"))
                 .andExpect(status().isNotFound())
@@ -343,10 +347,10 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.error").value("Not Found"));
     }
 
-    /* ── 6. Load already-loaded → 409 ─────────────────────────────────────── */
+    /* ── Load already-loaded → 409 ────────────────────────────────────────── */
 
     @Test
-    @Order(6)
+    @Order(60)
     void loadAlreadyLoaded_returnsConflict() throws Exception {
         mockMvc.perform(post(JOBS_BASE + "/definitions/" + definitionId + "/load"))
                 .andExpect(status().isConflict())
@@ -355,10 +359,10 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.message").value(containsString("already loaded")));
     }
 
-    /* ── 7. Unload loaded plugin → 200 UNLOADED ───────────────────────────── */
+    /* ── Unload loaded plugin → 200 UNLOADED ──────────────────────────────── */
 
     @Test
-    @Order(7)
+    @Order(70)
     void unloadLoadedPlugin_returnsUnloaded() throws Exception {
         mockMvc.perform(post(JOBS_BASE + "/definitions/" + definitionId + "/unload"))
                 .andExpect(status().isOk())
@@ -367,12 +371,12 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Successfully unloaded"));
     }
 
-    /* ── 8. Unload non-loaded plugin → 200 (idempotent) ──────────────────── */
+    /* ── Unload non-loaded plugin → 200 (idempotent) ─────────────────────── */
 
     @Test
-    @Order(8)
+    @Order(80)
     void unloadNonLoadedPlugin_returnsUnloaded() throws Exception {
-        // The definition was already unloaded in test 6; a second unload succeeds
+        // unloadLoadedPlugin already unloaded the definition; a second unload succeeds
         // because the service handles the "not in registry" case gracefully and just
         // updates the DB status.
         mockMvc.perform(post(JOBS_BASE + "/definitions/" + definitionId + "/unload"))
@@ -380,10 +384,10 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UNLOADED"));
     }
 
-    /* ── 9. Reload → 200 LOADED (atomic unload+load) ──────────────────────── */
+    /* ── Reload → 200 LOADED (atomic unload+load) ─────────────────────────── */
 
     @Test
-    @Order(9)
+    @Order(90)
     void reloadPlugin_returnsLoaded() throws Exception {
         mockMvc.perform(post(JOBS_BASE + "/definitions/" + definitionId + "/reload"))
                 .andExpect(status().isOk())
@@ -391,10 +395,10 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.status").value("LOADED"));
     }
 
-    /* ── 10. GET /jobs/plugins → merged response includes dynamic plugin ───── */
+    /* ── GET /jobs/plugins → merged response includes dynamic plugin ───────── */
 
     @Test
-    @Order(10)
+    @Order(100)
     void getPlugins_includesDynamicPlugin_andClasspathPlugins() throws Exception {
         mockMvc.perform(get(JOBS_BASE + "/plugins"))
                 .andExpect(status().isOk())
@@ -411,10 +415,10 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$[2].display_name").value("Dynamic Test Plugin"));
     }
 
-    /* ── 11. DELETE, JAR replace, and unload while an execution is running → 409 ─────── */
+    /* ── DELETE, JAR replace, and unload while an execution is running → 409 ─────────── */
 
     @Test
-    @Order(11)
+    @Order(110)
     void runningExecution_rejectsDeleteReplaceAndUnload_andKeepsPluginRowAndJar() throws Exception {
         // A STARTING execution counts as running for JobRepository.findRunningJobExecutions.
         // Creating it through the repository, without launching the job, keeps the test free of
@@ -480,10 +484,10 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(jobRepository.findRunningJobExecutions(JOB_NAME)).isEmpty();
     }
 
-    /* ── 12. Execute dynamic plugin via JobsManagerService ─────────────────── */
+    /* ── Execute dynamic plugin via JobsManagerService ─────────────────────── */
 
     @Test
-    @Order(12)
+    @Order(120)
     void dynamicPlugin_isExecutable_viaJobsManagerService() {
         // Mock ApiClient in case the job execution infrastructure accesses it
         DataCalculatedResponse salaryResponse = new DataCalculatedResponse();
@@ -511,10 +515,10 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(row.getExecutionMetadata()).contains("finishedAt", "durationMs", "COMPLETED");
     }
 
-    /* ── 13. Async launch of the dynamic plugin is audited exactly once ────── */
+    /* ── Async launch of the dynamic plugin is audited exactly once ────────── */
 
     @Test
-    @Order(13)
+    @Order(130)
     void dynamicPlugin_asyncLaunch_writesExactlyOneFinishedAuditRow() throws InterruptedException {
         SingleJobDataRequest request = new SingleJobDataRequest();
         request.setJobBeanName(JOB_NAME);
@@ -532,10 +536,10 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(jobRepository.getJobExecution(execution.getId()).getStatus()).isEqualTo(BatchStatus.COMPLETED);
     }
 
-    /* ── 14. Load-all → loads unloaded definitions ─────────────────────────── */
+    /* ── Load-all → loads unloaded definitions ─────────────────────────────── */
 
     @Test
-    @Order(14)
+    @Order(140)
     void loadAll_loadsUnloadedDefinitions() throws Exception {
         // First, reload to ensure the definition is LOADED, then unload it so
         // load-all has something to pick up.
@@ -554,10 +558,10 @@ class DynamicJobLoadingIntegrationTest {
                 .contains("\"message\":\"Successfully loaded\"");
     }
 
-    /* ── 15. Auto-load re-instantiates definitions with stale LOADED status ── */
+    /* ── Auto-load re-instantiates definitions with stale LOADED status ────── */
 
     @Test
-    @Order(15)
+    @Order(150)
     void loadAllEnabled_reloadsDefinitionWithStaleLoadedStatus() {
         // Simulate a backend restart: the database still says LOADED from a previous
         // JVM, but the in-memory registry is empty. Auto-load must actually load the
@@ -592,12 +596,13 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
     }
 
-    /* ── 16. DELETE with execution history → 409 before unload, nothing changes ── */
+    /* ── DELETE with execution history → 409 before unload, nothing changes ────── */
 
     @Test
-    @Order(16)
+    @Order(160)
     void deleteWithExecutionHistory_returnsConflict_andKeepsPluginRowAndJar() throws Exception {
-        // Tests 12 and 13 executed the job, so job_executions_audit rows reference this definition.
+        // The two dynamicPlugin_* execution tests ran the job, so job_executions_audit rows reference this
+        // definition.
         // The history guard runs before unload, so the rejected delete must leave everything intact.
         assertThat(jobExecutionAuditRepository.existsByJobDefinitionId(definitionId))
                 .isTrue();
@@ -617,12 +622,12 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
     }
 
-    /* ── 17. Replace the JAR of a definition with history → 200, same id ──── */
+    /* ── Replace the JAR of a definition with history → 200, same id ──────── */
 
     @Test
-    @Order(17)
+    @Order(170)
     void replaceJarWithExecutionHistory_keepsIdAndHistory_thenReapprovedLoadUsesNewJar() throws Exception {
-        // Tests 12 and 13 left execution history; replacement must keep it linked to the same id.
+        // The dynamicPlugin_* execution tests left history; replacement must keep it linked to the same id.
         List<JobExecutionAuditEntity> historyBefore = jobExecutionAuditRepository.findByJobDefinitionId(definitionId);
         assertThat(historyBefore).isNotEmpty();
         JobDefinitionEntity before =
@@ -672,10 +677,10 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
     }
 
-    /* ── 18. Replace the JAR of an unknown definition → 404 ───────────────── */
+    /* ── Replace the JAR of an unknown definition → 404 ───────────────────── */
 
     @Test
-    @Order(18)
+    @Order(180)
     void replaceJarOfNonExistentDefinition_returnsNotFound() throws Exception {
         mockMvc.perform(multipart(HttpMethod.PUT, JOBS_BASE + "/definitions/99999/jar")
                         .file(replacementJar())
@@ -686,12 +691,13 @@ class DynamicJobLoadingIntegrationTest {
                 .andExpect(jsonPath("$.error").value("Not Found"));
     }
 
-    /* ── 19. Replace with an invalid JAR → 400, definition, JAR, plugin kept ─ */
+    /* ── Replace with an invalid JAR → 400, definition, JAR, plugin kept ───── */
 
     @Test
-    @Order(19)
+    @Order(190)
     void replaceJarWithInvalidJar_returnsBadRequest_andKeepsDefinitionJarAndLoadedPlugin() throws Exception {
-        // Test 16 leaves the replacement approved and loaded; load it if that is not the case.
+        // replaceJarWithExecutionHistory leaves the replacement approved and loaded; load it if that is not
+        // the case.
         if (!pluginRegistryService.getRegisteredJobNames().contains(JOB_NAME)) {
             loaderService.loadJob(definitionId);
         }
@@ -720,14 +726,14 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
     }
 
-    /* ── 20. DELETE racing an execution start → 409, plugin unloaded, row and JAR kept ── */
+    /* ── DELETE racing an execution start → 409, plugin unloaded, row and JAR kept ────── */
 
     @Test
-    @Order(20)
+    @Order(200)
     void deleteRacingExecutionStart_returnsConflict_andKeepsRowAndJar() throws Exception {
         // Simulate an execution on another instance: the history guard sees no history, but the
-        // job_executions_audit rows written by tests 12 and 13 make the real delete hit the
-        // foreign key at commit.
+        // job_executions_audit rows written by the dynamicPlugin_* execution tests make the real delete
+        // hit the foreign key at commit.
         assertThat(jobExecutionAuditRepository.existsByJobDefinitionId(definitionId))
                 .isTrue();
         if (!pluginRegistryService.getRegisteredJobNames().contains(JOB_NAME)) {
@@ -757,12 +763,13 @@ class DynamicJobLoadingIntegrationTest {
                 .isTrue();
     }
 
-    /* ── 21. DELETE a loaded plugin → 204, unregistered, row and JAR removed ── */
+    /* ── DELETE a loaded plugin → 204, unregistered, row and JAR removed ────── */
 
     @Test
-    @Order(21)
+    @Order(210)
     void deleteLoadedPlugin_returnsNoContent_andUnregistersJob() throws Exception {
-        // Remove the execution history that blocked tests 16 and 20 so this test isolates the
+        // Remove the execution history that blocked deleteWithExecutionHistory and deleteRacingExecutionStart
+        // so this test isolates the
         // lifecycle behaviour of deleting a loaded plugin.
         jobExecutionAuditRepository.deleteAll(jobExecutionAuditRepository.findByJobDefinitionId(definitionId));
         if (!pluginRegistryService.getRegisteredJobNames().contains(JOB_NAME)) {
@@ -791,10 +798,10 @@ class DynamicJobLoadingIntegrationTest {
         assertThat(storedJar).doesNotExist();
     }
 
-    /* ── 22. DELETE an unknown definition → 404 error envelope ────────────── */
+    /* ── DELETE an unknown definition → 404 error envelope ────────────────── */
 
     @Test
-    @Order(22)
+    @Order(220)
     void deleteNonExistentDefinition_returnsNotFound() throws Exception {
         mockMvc.perform(delete(JOBS_BASE + "/definitions/99999"))
                 .andExpect(status().isNotFound())
