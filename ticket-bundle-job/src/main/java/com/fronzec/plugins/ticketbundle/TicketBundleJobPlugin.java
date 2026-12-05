@@ -93,11 +93,10 @@ public class TicketBundleJobPlugin implements BatchJobPlugin {
         // ── Step 1 components ─────────────────────────────────────────────────────────────────
         // Placeholder SQL; the real SQL (with literal event_id) is set in BundleStepListener
         // .beforeStep() before reader.open() is called by Spring Batch.
-        String placeholderSql =
-                "SELECT gf.id, gf.ticket_id, gf.storage_path"
-                        + " FROM generated_files gf"
-                        + " JOIN event_tickets et ON gf.ticket_id = et.id"
-                        + " WHERE et.event_id = 0 ORDER BY gf.ticket_id ASC";
+        String placeholderSql = "SELECT gf.id, gf.ticket_id, gf.storage_path"
+                + " FROM generated_files gf"
+                + " JOIN event_tickets et ON gf.ticket_id = et.id"
+                + " WHERE et.event_id = 0 ORDER BY gf.ticket_id ASC";
 
         JdbcCursorItemReader<GeneratedFileRow> reader =
                 new JdbcCursorItemReader<>(dataSource, placeholderSql, new GeneratedFileRowMapper());

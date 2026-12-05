@@ -110,7 +110,8 @@ public class BundleStepListener implements StepExecutionListener {
                 if (accumulator.isOpened() && accumulator.zipPath() != null) {
                     jobCtx.putString(CTX_TEMP_PATH, accumulator.zipPath().toString());
                 }
-                log.info("Step finished: ticket_count={}, temp_zip={}",
+                log.info(
+                        "Step finished: ticket_count={}, temp_zip={}",
                         accumulator.ticketCount(),
                         accumulator.isOpened() ? accumulator.zipPath() : "<none>");
             } else {

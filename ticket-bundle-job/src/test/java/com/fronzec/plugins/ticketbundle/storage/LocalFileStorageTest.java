@@ -15,7 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 class LocalFileStorageTest {
 
-    @TempDir Path tempDir;
+    @TempDir
+    Path tempDir;
 
     private String sha256Hex(byte[] bytes) {
         try {
@@ -72,10 +73,9 @@ class LocalFileStorageTest {
     void resolveSafePath_rejectsTraversal() {
         LocalFileStorage storage = new LocalFileStorage(tempDir);
 
-        assertThatThrownBy(
-                () -> storage.write("../escape.zip", "x".getBytes(StandardCharsets.UTF_8)))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("path traversal");
+        assertThatThrownBy(() -> storage.write("../escape.zip", "x".getBytes(StandardCharsets.UTF_8)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("path traversal");
     }
 
     @Test
@@ -104,8 +104,7 @@ class LocalFileStorageTest {
         LocalFileStorage storage = new LocalFileStorage(tempDir);
 
         // An absolute key that starts outside baseDir must be rejected
-        assertThatThrownBy(
-                () -> storage.write("/etc/passwd", "x".getBytes(StandardCharsets.UTF_8)))
-            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.write("/etc/passwd", "x".getBytes(StandardCharsets.UTF_8)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

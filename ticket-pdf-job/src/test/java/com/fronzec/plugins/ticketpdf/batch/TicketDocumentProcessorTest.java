@@ -19,9 +19,8 @@ import org.junit.jupiter.api.Test;
  */
 class TicketDocumentProcessorTest {
 
-    private static final String TOKEN_SECRET =
-            "test-secret-must-be-at-least-32-bytes!";
-    private static final byte[] PDF_MAGIC = new byte[]{0x25, 0x50, 0x44, 0x46}; // %PDF
+    private static final String TOKEN_SECRET = "test-secret-must-be-at-least-32-bytes!";
+    private static final byte[] PDF_MAGIC = new byte[] {0x25, 0x50, 0x44, 0x46}; // %PDF
 
     private JobParamsHolder holder;
     private TicketDocumentProcessor processor;
@@ -86,8 +85,7 @@ class TicketDocumentProcessorTest {
         TicketDocument doc = processor.process(ticket);
 
         // Recompute the expected token using HmacTokenService
-        String expectedToken = HmacTokenService.sign(
-                ticket.getId(), ticket.getTicketCode(), TOKEN_SECRET);
+        String expectedToken = HmacTokenService.sign(ticket.getId(), ticket.getTicketCode(), TOKEN_SECRET);
 
         // The QR token follows: {ticketId}|{ticketCode}.{base64url_hmac}
         // Verify the format: left-of-last-dot == "{id}|{code}"

@@ -30,36 +30,32 @@ class BillingChargeWriterTest {
         ds.setPassword("");
         jdbc = new JdbcTemplate(ds);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS usage_record ("
-                        + " id BIGINT PRIMARY KEY,"
-                        + " subscriber_id BIGINT NOT NULL,"
-                        + " units BIGINT NOT NULL,"
-                        + " rate BIGINT NOT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS usage_record ("
+                + " id BIGINT PRIMARY KEY,"
+                + " subscriber_id BIGINT NOT NULL,"
+                + " units BIGINT NOT NULL,"
+                + " rate BIGINT NOT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS billing_charge ("
-                        + " id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-                        + " source_id BIGINT NOT NULL,"
-                        + " subscriber_id BIGINT NOT NULL,"
-                        + " units BIGINT NOT NULL,"
-                        + " rate BIGINT NOT NULL,"
-                        + " cost BIGINT NOT NULL,"
-                        + " job_execution_id BIGINT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " CONSTRAINT uk_billing_charge_source UNIQUE (source_id)"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS billing_charge ("
+                + " id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                + " source_id BIGINT NOT NULL,"
+                + " subscriber_id BIGINT NOT NULL,"
+                + " units BIGINT NOT NULL,"
+                + " rate BIGINT NOT NULL,"
+                + " cost BIGINT NOT NULL,"
+                + " job_execution_id BIGINT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT uk_billing_charge_source UNIQUE (source_id)"
+                + ")");
 
         writer = new BillingChargeWriter(jdbc);
     }
 
     private void insertUsageRecord(long id) {
-        jdbc.update(
-                "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?, 100, 5, 3)",
-                id);
+        jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?, 100, 5, 3)", id);
     }
 
     private int countBillingCharges() {
@@ -68,8 +64,7 @@ class BillingChargeWriterTest {
     }
 
     private long getCostForSourceId(long sourceId) {
-        Long cost = jdbc.queryForObject(
-                "SELECT cost FROM billing_charge WHERE source_id = ?", Long.class, sourceId);
+        Long cost = jdbc.queryForObject("SELECT cost FROM billing_charge WHERE source_id = ?", Long.class, sourceId);
         return cost != null ? cost : -1L;
     }
 

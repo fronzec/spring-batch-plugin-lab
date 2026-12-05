@@ -42,15 +42,14 @@ class IdRangePartitionerTest {
         ds.setPassword("");
         jdbc = new JdbcTemplate(ds);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS usage_record ("
-                        + "id            BIGINT    PRIMARY KEY AUTO_INCREMENT,"
-                        + "subscriber_id BIGINT    NOT NULL,"
-                        + "units         BIGINT    NOT NULL,"
-                        + "rate          BIGINT    NOT NULL,"
-                        + "recorded_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + "created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS usage_record ("
+                + "id            BIGINT    PRIMARY KEY AUTO_INCREMENT,"
+                + "subscriber_id BIGINT    NOT NULL,"
+                + "units         BIGINT    NOT NULL,"
+                + "rate          BIGINT    NOT NULL,"
+                + "recorded_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + "created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
     }
 
     @BeforeEach
@@ -247,11 +246,14 @@ class IdRangePartitionerTest {
         for (Map.Entry<String, ExecutionContext> entry : partitions.entrySet()) {
             ExecutionContext ctx = entry.getValue();
             assertThat(ctx.containsKey("minId"))
-                    .as("minId key missing in %s", entry.getKey()).isTrue();
+                    .as("minId key missing in %s", entry.getKey())
+                    .isTrue();
             assertThat(ctx.containsKey("maxId"))
-                    .as("maxId key missing in %s", entry.getKey()).isTrue();
+                    .as("maxId key missing in %s", entry.getKey())
+                    .isTrue();
             assertThat(ctx.containsKey("partitionName"))
-                    .as("partitionName key missing in %s", entry.getKey()).isTrue();
+                    .as("partitionName key missing in %s", entry.getKey())
+                    .isTrue();
             assertThat(ctx.getString("partitionName"))
                     .as("partitionName value mismatch in %s", entry.getKey())
                     .isEqualTo(entry.getKey());
@@ -260,14 +262,11 @@ class IdRangePartitionerTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private void assertRange(
-            Map<String, ExecutionContext> partitions, String key, long expectedMin, long expectedMax) {
+    private void assertRange(Map<String, ExecutionContext> partitions, String key, long expectedMin, long expectedMax) {
         ExecutionContext ctx = partitions.get(key);
         assertThat(ctx).as("partition context for key '%s' is null", key).isNotNull();
-        assertThat(ctx.getLong("minId"))
-                .as("minId for '%s'", key).isEqualTo(expectedMin);
-        assertThat(ctx.getLong("maxId"))
-                .as("maxId for '%s'", key).isEqualTo(expectedMax);
+        assertThat(ctx.getLong("minId")).as("minId for '%s'", key).isEqualTo(expectedMin);
+        assertThat(ctx.getLong("maxId")).as("maxId for '%s'", key).isEqualTo(expectedMax);
     }
 
     /**
@@ -283,8 +282,7 @@ class IdRangePartitionerTest {
             long currMax = curr.getLong("maxId");
             long nextMin = next.getLong("minId");
             assertThat(currMax + 1)
-                    .as("partition%d.maxId+1 (%d) should equal partition%d.minId (%d)",
-                            i, currMax + 1, i + 1, nextMin)
+                    .as("partition%d.maxId+1 (%d) should equal partition%d.minId (%d)", i, currMax + 1, i + 1, nextMin)
                     .isEqualTo(nextMin);
         }
     }

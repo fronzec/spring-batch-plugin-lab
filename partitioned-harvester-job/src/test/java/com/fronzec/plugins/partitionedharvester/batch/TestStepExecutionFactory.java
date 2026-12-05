@@ -29,8 +29,9 @@ final class TestStepExecutionFactory {
         JobExecution jobExecution = new JobExecution(1L, instance, new JobParameters());
         StepExecution stepExecution = new StepExecution(stepName, jobExecution);
         // Copy all keys from the provided context into the step's execution context
-        executionContext.entrySet().forEach(entry ->
-                stepExecution.getExecutionContext().put(entry.getKey(), entry.getValue()));
+        executionContext
+                .entrySet()
+                .forEach(entry -> stepExecution.getExecutionContext().put(entry.getKey(), entry.getValue()));
         return stepExecution;
     }
 }

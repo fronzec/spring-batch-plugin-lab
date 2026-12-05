@@ -14,7 +14,8 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 
 class TicketJobParametersValidatorTest {
 
-    @TempDir Path tempDir;
+    @TempDir
+    Path tempDir;
 
     private static final String VALID_SECRET = "unit-test-secret-please-use-32+bytes!";
 
@@ -34,31 +35,31 @@ class TicketJobParametersValidatorTest {
     @Test
     void validParameters_passValidation() {
         assertThatCode(() -> validator.validate(params(tempDir.toString(), VALID_SECRET)))
-            .doesNotThrowAnyException();
+                .doesNotThrowAnyException();
     }
 
     @Test
     void blankTokenSecret_failsBeforeStep() {
         assertThatThrownBy(() -> validator.validate(params(tempDir.toString(), "   ")))
-            .isInstanceOf(InvalidJobParametersException.class);
+                .isInstanceOf(InvalidJobParametersException.class);
     }
 
     @Test
     void missingTokenSecret_failsBeforeStep() {
         assertThatThrownBy(() -> validator.validate(params(tempDir.toString(), null)))
-            .isInstanceOf(InvalidJobParametersException.class);
+                .isInstanceOf(InvalidJobParametersException.class);
     }
 
     @Test
     void shortTokenSecret_failsBeforeStep() {
         assertThatThrownBy(() -> validator.validate(params(tempDir.toString(), "too-short")))
-            .isInstanceOf(InvalidJobParametersException.class);
+                .isInstanceOf(InvalidJobParametersException.class);
     }
 
     @Test
     void missingOutputDir_failsBeforeStep() {
         assertThatThrownBy(() -> validator.validate(params(null, VALID_SECRET)))
-            .isInstanceOf(InvalidJobParametersException.class);
+                .isInstanceOf(InvalidJobParametersException.class);
     }
 
     @Test
@@ -68,6 +69,6 @@ class TicketJobParametersValidatorTest {
         Path badDir = file.resolve("sub");
 
         assertThatThrownBy(() -> validator.validate(params(badDir.toString(), VALID_SECRET)))
-            .isInstanceOf(InvalidJobParametersException.class);
+                .isInstanceOf(InvalidJobParametersException.class);
     }
 }

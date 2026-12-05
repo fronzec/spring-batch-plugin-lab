@@ -52,8 +52,7 @@ class HarvestItemProcessorTest {
     void abortFlag_takePrecedenceOverPoisonFlag() {
         // abort + poison — abort wins (checked first)
         HarvestRow row = new HarvestRow(11L, "both", true, 0, true);
-        assertThatThrownBy(() -> processor.process(row))
-                .isInstanceOf(AbortJobException.class);
+        assertThatThrownBy(() -> processor.process(row)).isInstanceOf(AbortJobException.class);
     }
 
     // ── Poison ────────────────────────────────────────────────────────────────────────────────
@@ -74,8 +73,7 @@ class HarvestItemProcessorTest {
         HarvestRow row = new HarvestRow(30L, "transient", false, 2, false);
 
         // First call: counter=0 < threshold=2 → throw
-        assertThatThrownBy(() -> processor.process(row))
-                .isInstanceOf(TransientProcessingException.class);
+        assertThatThrownBy(() -> processor.process(row)).isInstanceOf(TransientProcessingException.class);
     }
 
     @Test
@@ -83,11 +81,9 @@ class HarvestItemProcessorTest {
         HarvestRow row = new HarvestRow(31L, "transient", false, 2, false);
 
         // First call (counter=0): throws
-        assertThatThrownBy(() -> processor.process(row))
-                .isInstanceOf(TransientProcessingException.class);
+        assertThatThrownBy(() -> processor.process(row)).isInstanceOf(TransientProcessingException.class);
         // Second call (counter=1): throws
-        assertThatThrownBy(() -> processor.process(row))
-                .isInstanceOf(TransientProcessingException.class);
+        assertThatThrownBy(() -> processor.process(row)).isInstanceOf(TransientProcessingException.class);
         // Third call (counter=2 >= threshold=2): succeeds
         HarvestRow result = processor.process(row);
         assertThat(result).isSameAs(row);
@@ -98,8 +94,7 @@ class HarvestItemProcessorTest {
         HarvestRow row = new HarvestRow(32L, "transient", false, 1, false);
 
         // First call: throws (counter=0 < threshold=1)
-        assertThatThrownBy(() -> processor.process(row))
-                .isInstanceOf(TransientProcessingException.class);
+        assertThatThrownBy(() -> processor.process(row)).isInstanceOf(TransientProcessingException.class);
         // Second call: succeeds (counter=1 >= threshold=1)
         assertThat(processor.process(row)).isSameAs(row);
 
@@ -107,8 +102,7 @@ class HarvestItemProcessorTest {
         processor.resetAttemptCounters();
 
         // After reset: first call throws again
-        assertThatThrownBy(() -> processor.process(row))
-                .isInstanceOf(TransientProcessingException.class);
+        assertThatThrownBy(() -> processor.process(row)).isInstanceOf(TransientProcessingException.class);
     }
 
     // ── Transient — RetrySynchronizationManager path ─────────────────────────────────────────
@@ -120,8 +114,7 @@ class HarvestItemProcessorTest {
         // Simulate retry count = 0 via RetrySynchronizationManager
         Runnable clear = activateRetryContext(0);
         try {
-            assertThatThrownBy(() -> processor.process(row))
-                    .isInstanceOf(TransientProcessingException.class);
+            assertThatThrownBy(() -> processor.process(row)).isInstanceOf(TransientProcessingException.class);
         } finally {
             clear.run();
         }

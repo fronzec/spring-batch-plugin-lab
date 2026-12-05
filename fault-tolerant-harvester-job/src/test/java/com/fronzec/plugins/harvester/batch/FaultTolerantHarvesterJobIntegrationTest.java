@@ -63,9 +63,8 @@ class FaultTolerantHarvesterJobIntegrationTest {
     @BeforeAll
     void setUpDatabase() throws Exception {
         JdbcDataSource ds = new JdbcDataSource();
-        ds.setURL("jdbc:h2:mem:harvest-it-"
-                + System.nanoTime()
-                + ";DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER=TRUE");
+        ds.setURL(
+                "jdbc:h2:mem:harvest-it-" + System.nanoTime() + ";DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER=TRUE");
         ds.setUser("sa");
         ds.setPassword("");
         this.dataSource = ds;
@@ -74,35 +73,32 @@ class FaultTolerantHarvesterJobIntegrationTest {
 
         // Bootstrap Spring Batch metadata schema
         try (Connection conn = ds.getConnection()) {
-            ScriptUtils.executeSqlScript(conn,
-                    new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
+            ScriptUtils.executeSqlScript(conn, new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
         }
 
         // Create application tables (harvest_source, harvest_dead_letter)
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_source ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " payload VARCHAR(2048) NOT NULL,"
-                        + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " transient_fail_until_attempt INT NOT NULL DEFAULT 0 CHECK (transient_fail_until_attempt >= 0),"
-                        + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_source ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " payload VARCHAR(2048) NOT NULL,"
+                + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " transient_fail_until_attempt INT NOT NULL DEFAULT 0 CHECK (transient_fail_until_attempt >= 0),"
+                + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_dead_letter ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " source_id BIGINT NULL,"
-                        + " raw_payload VARCHAR(2048) NULL,"
-                        + " failure_phase VARCHAR(16) NOT NULL,"
-                        + " failure_type VARCHAR(16) NOT NULL,"
-                        + " exception_class VARCHAR(512) NOT NULL,"
-                        + " exception_msg VARCHAR(2048) NULL,"
-                        + " attempt_count INT NOT NULL DEFAULT 1 CHECK (attempt_count >= 0),"
-                        + " job_execution_id BIGINT NOT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_dead_letter ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " source_id BIGINT NULL,"
+                + " raw_payload VARCHAR(2048) NULL,"
+                + " failure_phase VARCHAR(16) NOT NULL,"
+                + " failure_type VARCHAR(16) NOT NULL,"
+                + " exception_class VARCHAR(512) NOT NULL,"
+                + " exception_msg VARCHAR(2048) NULL,"
+                + " attempt_count INT NOT NULL DEFAULT 1 CHECK (attempt_count >= 0),"
+                + " job_execution_id BIGINT NOT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
         // Bootstrap Spring Batch JobRepository
         JdbcJobRepositoryFactoryBean factory = new JdbcJobRepositoryFactoryBean();
@@ -130,7 +126,8 @@ class FaultTolerantHarvesterJobIntegrationTest {
                 "INSERT INTO harvest_source (id, payload, poison_flag,"
                         + " transient_fail_until_attempt, abort_flag, processed)"
                         + " VALUES (?, ?, FALSE, 0, FALSE, FALSE)",
-                id, "payload-" + id);
+                id,
+                "payload-" + id);
         return id;
     }
 
@@ -139,7 +136,8 @@ class FaultTolerantHarvesterJobIntegrationTest {
                 "INSERT INTO harvest_source (id, payload, poison_flag,"
                         + " transient_fail_until_attempt, abort_flag, processed)"
                         + " VALUES (?, ?, TRUE, 0, FALSE, FALSE)",
-                id, "poison-" + id);
+                id,
+                "poison-" + id);
         return id;
     }
 
@@ -148,19 +146,19 @@ class FaultTolerantHarvesterJobIntegrationTest {
                 "INSERT INTO harvest_source (id, payload, poison_flag,"
                         + " transient_fail_until_attempt, abort_flag, processed)"
                         + " VALUES (?, ?, FALSE, ?, FALSE, FALSE)",
-                id, "transient-" + id, threshold);
+                id,
+                "transient-" + id,
+                threshold);
         return id;
     }
 
     private boolean isProcessed(long id) {
-        Boolean result = jdbc.queryForObject(
-                "SELECT processed FROM harvest_source WHERE id = ?", Boolean.class, id);
+        Boolean result = jdbc.queryForObject("SELECT processed FROM harvest_source WHERE id = ?", Boolean.class, id);
         return Boolean.TRUE.equals(result);
     }
 
     private int deadLetterCount() {
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM harvest_dead_letter", Integer.class);
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM harvest_dead_letter", Integer.class);
         return count != null ? count : 0;
     }
 
@@ -171,7 +169,7 @@ class FaultTolerantHarvesterJobIntegrationTest {
         JobParameters params = new JobParametersBuilder()
                 .addString("DATE", "2026-06-15")
                 .addString("ATTEMPT_NUMBER", "1")
-                .addString("RUN_ID", runId)  // differentiates job instances across tests
+                .addString("RUN_ID", runId) // differentiates job instances across tests
                 .toJobParameters();
 
         TaskExecutorJobLauncher launcher = new TaskExecutorJobLauncher();
@@ -227,8 +225,7 @@ class FaultTolerantHarvesterJobIntegrationTest {
         assertThat(isProcessed(14L)).isFalse();
 
         // Dead-letter row created with correct fields
-        List<Map<String, Object>> dlRows = jdbc.queryForList(
-                "SELECT * FROM harvest_dead_letter WHERE source_id = 14");
+        List<Map<String, Object>> dlRows = jdbc.queryForList("SELECT * FROM harvest_dead_letter WHERE source_id = 14");
         assertThat(dlRows).hasSize(1);
         Map<String, Object> dl = dlRows.get(0);
         assertThat(dl.get("failure_type")).isEqualTo("SKIP");
@@ -254,8 +251,7 @@ class FaultTolerantHarvesterJobIntegrationTest {
         assertThat(isProcessed(25L)).isFalse();
 
         // 3 dead-letter rows, all SKIP
-        List<Map<String, Object>> dlRows = jdbc.queryForList(
-                "SELECT * FROM harvest_dead_letter ORDER BY source_id");
+        List<Map<String, Object>> dlRows = jdbc.queryForList("SELECT * FROM harvest_dead_letter ORDER BY source_id");
         assertThat(dlRows).hasSize(3);
         assertThat(dlRows).allMatch(r -> "SKIP".equals(r.get("failure_type")));
     }
@@ -342,8 +338,7 @@ class FaultTolerantHarvesterJobIntegrationTest {
         assertThat(isProcessed(61L)).isFalse(); // Not processed
         assertThat(isProcessed(62L)).isTrue();
 
-        List<Map<String, Object>> dlRows = jdbc.queryForList(
-                "SELECT * FROM harvest_dead_letter WHERE source_id = 61");
+        List<Map<String, Object>> dlRows = jdbc.queryForList("SELECT * FROM harvest_dead_letter WHERE source_id = 61");
         assertThat(dlRows).hasSize(1);
         Map<String, Object> dl = dlRows.get(0);
         assertThat(dl.get("failure_type")).isEqualTo("RETRY_EXHAUSTED");
@@ -395,8 +390,7 @@ class FaultTolerantHarvesterJobIntegrationTest {
 
         // Dead-letter row committed independently under REQUIRES_NEW and visible after completion
         assertThat(deadLetterCount()).isEqualTo(1);
-        List<Map<String, Object>> dlRows = jdbc.queryForList(
-                "SELECT * FROM harvest_dead_letter WHERE source_id = 82");
+        List<Map<String, Object>> dlRows = jdbc.queryForList("SELECT * FROM harvest_dead_letter WHERE source_id = 82");
         assertThat(dlRows).hasSize(1);
         assertThat(dlRows.get(0).get("failure_type")).isEqualTo("SKIP");
     }

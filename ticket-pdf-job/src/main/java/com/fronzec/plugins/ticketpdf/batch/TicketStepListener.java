@@ -39,20 +39,18 @@ public class TicketStepListener implements StepExecutionListener {
 
         // Configure the reader SQL based on whether EVENT_ID is present
         if (holder.hasEventId()) {
-            reader.setSql(
-                    "SELECT id, event_id, ticket_code, holder_name, event_name, event_location,"
-                            + " seat, event_datetime, processed"
-                            + " FROM event_tickets"
-                            + " WHERE processed = FALSE AND event_id = "
-                            + Long.parseLong(eventId.trim())
-                            + " ORDER BY id ASC");
+            reader.setSql("SELECT id, event_id, ticket_code, holder_name, event_name, event_location,"
+                    + " seat, event_datetime, processed"
+                    + " FROM event_tickets"
+                    + " WHERE processed = FALSE AND event_id = "
+                    + Long.parseLong(eventId.trim())
+                    + " ORDER BY id ASC");
         } else {
-            reader.setSql(
-                    "SELECT id, event_id, ticket_code, holder_name, event_name, event_location,"
-                            + " seat, event_datetime, processed"
-                            + " FROM event_tickets"
-                            + " WHERE processed = FALSE"
-                            + " ORDER BY id ASC");
+            reader.setSql("SELECT id, event_id, ticket_code, holder_name, event_name, event_location,"
+                    + " seat, event_datetime, processed"
+                    + " FROM event_tickets"
+                    + " WHERE processed = FALSE"
+                    + " ORDER BY id ASC");
         }
     }
 

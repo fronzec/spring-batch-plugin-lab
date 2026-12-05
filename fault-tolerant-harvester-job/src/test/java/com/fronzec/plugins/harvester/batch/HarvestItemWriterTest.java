@@ -25,16 +25,15 @@ class HarvestItemWriterTest {
         ds.setPassword("");
         jdbc = new JdbcTemplate(ds);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_source ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " payload VARCHAR(2048) NOT NULL,"
-                        + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
-                        + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_source ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " payload VARCHAR(2048) NOT NULL,"
+                + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
+                + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
         writer = new HarvestItemWriter(jdbc);
     }
@@ -43,13 +42,13 @@ class HarvestItemWriterTest {
         jdbc.update(
                 "INSERT INTO harvest_source (id, payload, poison_flag, transient_fail_until_attempt,"
                         + " abort_flag, processed) VALUES (?, ?, FALSE, 0, FALSE, FALSE)",
-                id, payload);
+                id,
+                payload);
         return id;
     }
 
     private boolean isProcessed(long id) {
-        Boolean result = jdbc.queryForObject(
-                "SELECT processed FROM harvest_source WHERE id = ?", Boolean.class, id);
+        Boolean result = jdbc.queryForObject("SELECT processed FROM harvest_source WHERE id = ?", Boolean.class, id);
         return Boolean.TRUE.equals(result);
     }
 

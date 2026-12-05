@@ -74,10 +74,9 @@ public class TicketPdfJobPlugin implements BatchJobPlugin {
 
         // Build the cursor reader with a placeholder SQL; the real SQL (with optional
         // EVENT_ID filter) is set in TicketStepListener.beforeStep before reader.open().
-        String placeholderSql =
-                "SELECT id, event_id, ticket_code, holder_name, event_name, event_location,"
-                        + " seat, event_datetime, processed"
-                        + " FROM event_tickets WHERE processed = FALSE ORDER BY id ASC";
+        String placeholderSql = "SELECT id, event_id, ticket_code, holder_name, event_name, event_location,"
+                + " seat, event_datetime, processed"
+                + " FROM event_tickets WHERE processed = FALSE ORDER BY id ASC";
         JdbcCursorItemReader<Ticket> reader =
                 new JdbcCursorItemReader<Ticket>(dataSource, placeholderSql, new TicketRowMapper());
         reader.setName("ticketReader");

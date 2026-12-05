@@ -104,8 +104,13 @@ public class IdRangePartitioner implements Partitioner {
         long span = max - min;
         long rangeSize = span / this.gridSize;
 
-        log.info("Partitioning usage_record: MIN={} MAX={} span={} gridSize={} rangeSize={}",
-                min, max, span, this.gridSize, rangeSize);
+        log.info(
+                "Partitioning usage_record: MIN={} MAX={} span={} gridSize={} rangeSize={}",
+                min,
+                max,
+                span,
+                this.gridSize,
+                rangeSize);
 
         Map<String, ExecutionContext> partitions = new HashMap<>(this.gridSize);
         for (int i = 0; i < this.gridSize; i++) {
@@ -137,9 +142,9 @@ public class IdRangePartitioner implements Partitioner {
             Object maxObj = rs.getObject(2);
             if (minObj == null || maxObj == null) {
                 // Empty table: signal with min > max
-                return new long[]{1L, 0L};
+                return new long[] {1L, 0L};
             }
-            return new long[]{((Number) minObj).longValue(), ((Number) maxObj).longValue()};
+            return new long[] {((Number) minObj).longValue(), ((Number) maxObj).longValue()};
         });
     }
 }

@@ -21,7 +21,8 @@ import org.springframework.batch.infrastructure.item.Chunk;
  */
 class ZipBundleItemWriterTest {
 
-    @TempDir Path tempDir;
+    @TempDir
+    Path tempDir;
 
     private static final long EVENT_ID = 99L;
 
@@ -55,8 +56,8 @@ class ZipBundleItemWriterTest {
 
         // Open the produced zip and verify entries
         List<String> entryNames;
-        try (ZipInputStream zis = new ZipInputStream(
-                new FileInputStream(accumulator.zipPath().toFile()))) {
+        try (ZipInputStream zis =
+                new ZipInputStream(new FileInputStream(accumulator.zipPath().toFile()))) {
             entryNames = new java.util.ArrayList<>();
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
@@ -65,10 +66,7 @@ class ZipBundleItemWriterTest {
             }
         }
 
-        assertThat(entryNames).containsExactlyInAnyOrder(
-                "10-ticket1.pdf",
-                "20-ticket2.pdf",
-                "30-ticket3.pdf");
+        assertThat(entryNames).containsExactlyInAnyOrder("10-ticket1.pdf", "20-ticket2.pdf", "30-ticket3.pdf");
     }
 
     @Test
@@ -79,8 +77,7 @@ class ZipBundleItemWriterTest {
         ZipBundleItemWriter writer = new ZipBundleItemWriter(accumulator);
         writer.setEventId(EVENT_ID);
 
-        List<GeneratedFileRow> items = List.of(
-                new GeneratedFileRow(5L, 55L, nonExistent.toString()));
+        List<GeneratedFileRow> items = List.of(new GeneratedFileRow(5L, 55L, nonExistent.toString()));
 
         assertThatThrownBy(() -> writer.write(new Chunk<>(items)))
                 .isInstanceOf(IllegalStateException.class)
@@ -102,15 +99,14 @@ class ZipBundleItemWriterTest {
         writer.setEventId(EVENT_ID);
 
         List<GeneratedFileRow> items = List.of(
-                new GeneratedFileRow(1L, 100L, file1.toString()),
-                new GeneratedFileRow(2L, 200L, file2Path.toString()));
+                new GeneratedFileRow(1L, 100L, file1.toString()), new GeneratedFileRow(2L, 200L, file2Path.toString()));
 
         writer.write(new Chunk<>(items));
         accumulator.close();
 
         List<String> entryNames;
-        try (ZipInputStream zis = new ZipInputStream(
-                new FileInputStream(accumulator.zipPath().toFile()))) {
+        try (ZipInputStream zis =
+                new ZipInputStream(new FileInputStream(accumulator.zipPath().toFile()))) {
             entryNames = new java.util.ArrayList<>();
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
@@ -120,9 +116,7 @@ class ZipBundleItemWriterTest {
         }
 
         // Both entries present, each with a distinct ticketId prefix
-        assertThat(entryNames).containsExactlyInAnyOrder(
-                "100-same-name.pdf",
-                "200-same-name.pdf");
+        assertThat(entryNames).containsExactlyInAnyOrder("100-same-name.pdf", "200-same-name.pdf");
     }
 
     @Test
@@ -140,8 +134,8 @@ class ZipBundleItemWriterTest {
 
         // Extract the entry bytes and compare
         byte[] entryBytes;
-        try (ZipInputStream zis = new ZipInputStream(
-                new FileInputStream(accumulator.zipPath().toFile()))) {
+        try (ZipInputStream zis =
+                new ZipInputStream(new FileInputStream(accumulator.zipPath().toFile()))) {
             ZipEntry entry = zis.getNextEntry();
             assertThat(entry).isNotNull();
             entryBytes = zis.readAllBytes();

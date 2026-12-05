@@ -15,9 +15,4 @@ package com.fronzec.plugins.partitionedharvester.batch;
  * @param rateMinor    flat rate in minor currency units (copied from {@link UsageRecord})
  * @param costMinor    computed cost in minor currency units: {@code units × rateMinor}
  */
-public record BillingCharge(
-        long sourceId,
-        long subscriberId,
-        long units,
-        long rateMinor,
-        long costMinor) {}
+public record BillingCharge(long sourceId, long subscriberId, long units, long rateMinor, long costMinor) {}

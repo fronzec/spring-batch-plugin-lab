@@ -34,30 +34,28 @@ class HarvestSkipListenerTest {
         jdbc = new JdbcTemplate(ds);
         txManager = new DataSourceTransactionManager(ds);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_source ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " payload VARCHAR(2048) NOT NULL,"
-                        + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
-                        + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_source ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " payload VARCHAR(2048) NOT NULL,"
+                + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
+                + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_dead_letter ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " source_id BIGINT NULL,"
-                        + " raw_payload VARCHAR(2048) NULL,"
-                        + " failure_phase VARCHAR(16) NOT NULL,"
-                        + " failure_type VARCHAR(16) NOT NULL,"
-                        + " exception_class VARCHAR(512) NOT NULL,"
-                        + " exception_msg VARCHAR(2048) NULL,"
-                        + " attempt_count INT NOT NULL DEFAULT 1,"
-                        + " job_execution_id BIGINT NOT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_dead_letter ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " source_id BIGINT NULL,"
+                + " raw_payload VARCHAR(2048) NULL,"
+                + " failure_phase VARCHAR(16) NOT NULL,"
+                + " failure_type VARCHAR(16) NOT NULL,"
+                + " exception_class VARCHAR(512) NOT NULL,"
+                + " exception_msg VARCHAR(2048) NULL,"
+                + " attempt_count INT NOT NULL DEFAULT 1,"
+                + " job_execution_id BIGINT NOT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
         skipListener = new HarvestSkipListener(jdbc, txManager);
         skipListener.setJobExecutionId(42L);
@@ -72,8 +70,7 @@ class HarvestSkipListenerTest {
 
         skipListener.onSkipInProcess(row, ex);
 
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT * FROM harvest_dead_letter WHERE source_id = 1");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM harvest_dead_letter WHERE source_id = 1");
         assertThat(rows).hasSize(1);
         Map<String, Object> dl = rows.get(0);
         assertThat(dl.get("failure_type")).isEqualTo("SKIP");
@@ -93,8 +90,7 @@ class HarvestSkipListenerTest {
 
         skipListener.onSkipInProcess(row, ex);
 
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT * FROM harvest_dead_letter WHERE source_id = 2");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM harvest_dead_letter WHERE source_id = 2");
         assertThat(rows).hasSize(1);
         Map<String, Object> dl = rows.get(0);
         assertThat(dl.get("failure_type")).isEqualTo("RETRY_EXHAUSTED");
@@ -124,9 +120,8 @@ class HarvestSkipListenerTest {
         }
 
         // Dead-letter record MUST still be present (committed under REQUIRES_NEW)
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM harvest_dead_letter WHERE source_id = 3",
-                Integer.class);
+        Integer count =
+                jdbc.queryForObject("SELECT COUNT(*) FROM harvest_dead_letter WHERE source_id = 3", Integer.class);
         assertThat(count).isEqualTo(1);
     }
 
@@ -161,8 +156,8 @@ class HarvestSkipListenerTest {
 
         skipListener.onSkipInProcess(row, ex);
 
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT exception_msg FROM harvest_dead_letter WHERE source_id = 5");
+        List<Map<String, Object>> rows =
+                jdbc.queryForList("SELECT exception_msg FROM harvest_dead_letter WHERE source_id = 5");
         assertThat(rows).hasSize(1);
         String storedMsg = (String) rows.get(0).get("exception_msg");
         assertThat(storedMsg).hasSize(2048);
@@ -178,12 +173,10 @@ class HarvestSkipListenerTest {
 
         skipListener.onSkipInProcess(row, wrapped);
 
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT * FROM harvest_dead_letter WHERE source_id = 4");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM harvest_dead_letter WHERE source_id = 4");
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).get("failure_type")).isEqualTo("SKIP");
         // The recorded exception_class is the inner PoisonItemException
-        assertThat(rows.get(0).get("exception_class"))
-                .isEqualTo(PoisonItemException.class.getName());
+        assertThat(rows.get(0).get("exception_class")).isEqualTo(PoisonItemException.class.getName());
     }
 }

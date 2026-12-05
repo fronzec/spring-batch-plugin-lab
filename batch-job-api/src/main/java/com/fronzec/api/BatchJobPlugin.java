@@ -8,18 +8,18 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.transaction.PlatformTransactionManager;
 
 public interface BatchJobPlugin {
-  String getJobName();
+    String getJobName();
 
-  String getVersion();
+    String getVersion();
 
-  Job configureJob(
-      JobRepository jobRepository,
-      PlatformTransactionManager transactionManager,
-      ApplicationContext parentContext);
+    Job configureJob(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            ApplicationContext parentContext);
 
-  Map<String, String> getDefaultParameters();
+    Map<String, String> getDefaultParameters();
 
-  List<String> getRequiredDependencies();
+    List<String> getRequiredDependencies();
 
-  JobMetadata getMetadata();
+    JobMetadata getMetadata();
 }

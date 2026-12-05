@@ -69,12 +69,11 @@ public class HarvestSkipListener implements SkipListener<HarvestRow, HarvestRow>
      */
     private static final int MAX_MSG_LENGTH = 2048;
 
-    private static final String INSERT_SQL =
-            "INSERT INTO harvest_dead_letter"
-                    + " (source_id, raw_payload, failure_phase, failure_type,"
-                    + "  exception_class, exception_msg, attempt_count,"
-                    + "  job_execution_id, recorded_at)"
-                    + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String INSERT_SQL = "INSERT INTO harvest_dead_letter"
+            + " (source_id, raw_payload, failure_phase, failure_type,"
+            + "  exception_class, exception_msg, attempt_count,"
+            + "  job_execution_id, recorded_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private final JdbcTemplate jdbcTemplate;
     private final TransactionTemplate requiresNewTx;
@@ -89,8 +88,7 @@ public class HarvestSkipListener implements SkipListener<HarvestRow, HarvestRow>
      * @param transactionManager the platform transaction manager used to create the
      *                           REQUIRES_NEW transaction template
      */
-    public HarvestSkipListener(JdbcTemplate jdbcTemplate,
-                                PlatformTransactionManager transactionManager) {
+    public HarvestSkipListener(JdbcTemplate jdbcTemplate, PlatformTransactionManager transactionManager) {
         this.jdbcTemplate = jdbcTemplate;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
         this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -135,8 +133,11 @@ public class HarvestSkipListener implements SkipListener<HarvestRow, HarvestRow>
             attemptCount = 1;
         }
 
-        log.warn("Skip in process: id={} failureType={} exception={}",
-                item.id(), failureType, cause.getClass().getSimpleName());
+        log.warn(
+                "Skip in process: id={} failureType={} exception={}",
+                item.id(),
+                failureType,
+                cause.getClass().getSimpleName());
 
         insertDeadLetter(item, "PROCESS", failureType, cause, attemptCount);
     }
@@ -152,18 +153,18 @@ public class HarvestSkipListener implements SkipListener<HarvestRow, HarvestRow>
         Throwable cause = unwrap(throwable);
         log.warn("Skip in read: exception={}", cause.getClass().getSimpleName());
 
-        String failureType = (cause instanceof TransientProcessingException)
-                ? "RETRY_EXHAUSTED" : "SKIP";
+        String failureType = (cause instanceof TransientProcessingException) ? "RETRY_EXHAUSTED" : "SKIP";
         int attemptCount = (cause instanceof TransientProcessingException) ? RETRY_LIMIT + 1 : 1;
 
         requiresNewTx.execute(status -> {
-            jdbcTemplate.update(INSERT_SQL,
-                    null,                                    // source_id — unknown on read skip
-                    null,                                    // raw_payload — unknown
+            jdbcTemplate.update(
+                    INSERT_SQL,
+                    null, // source_id — unknown on read skip
+                    null, // raw_payload — unknown
                     "READ",
                     failureType,
                     cause.getClass().getName(),
-                    truncateMsg(cause.getMessage()),         // guard: VARCHAR(2048)
+                    truncateMsg(cause.getMessage()), // guard: VARCHAR(2048)
                     attemptCount,
                     jobExecutionId,
                     Timestamp.from(Instant.now()));
@@ -181,10 +182,10 @@ public class HarvestSkipListener implements SkipListener<HarvestRow, HarvestRow>
     @Override
     public void onSkipInWrite(HarvestRow item, Throwable throwable) {
         Throwable cause = unwrap(throwable);
-        log.warn("Skip in write: id={} exception={}", item.id(), cause.getClass().getSimpleName());
+        log.warn(
+                "Skip in write: id={} exception={}", item.id(), cause.getClass().getSimpleName());
 
-        String failureType = (cause instanceof TransientProcessingException)
-                ? "RETRY_EXHAUSTED" : "SKIP";
+        String failureType = (cause instanceof TransientProcessingException) ? "RETRY_EXHAUSTED" : "SKIP";
         int attemptCount = (cause instanceof TransientProcessingException) ? RETRY_LIMIT + 1 : 1;
 
         insertDeadLetter(item, "WRITE", failureType, cause, attemptCount);
@@ -201,19 +202,17 @@ public class HarvestSkipListener implements SkipListener<HarvestRow, HarvestRow>
      * @param cause        the actual (unwrapped) exception
      * @param attemptCount total number of processing attempts for this item
      */
-    private void insertDeadLetter(HarvestRow item,
-                                   String failurePhase,
-                                   String failureType,
-                                   Throwable cause,
-                                   int attemptCount) {
+    private void insertDeadLetter(
+            HarvestRow item, String failurePhase, String failureType, Throwable cause, int attemptCount) {
         requiresNewTx.execute(status -> {
-            jdbcTemplate.update(INSERT_SQL,
+            jdbcTemplate.update(
+                    INSERT_SQL,
                     item.id(),
                     item.payload(),
                     failurePhase,
                     failureType,
                     cause.getClass().getName(),
-                    truncateMsg(cause.getMessage()),         // guard: VARCHAR(2048)
+                    truncateMsg(cause.getMessage()), // guard: VARCHAR(2048)
                     attemptCount,
                     jobExecutionId,
                     Timestamp.from(Instant.now()));

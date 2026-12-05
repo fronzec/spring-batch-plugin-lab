@@ -19,8 +19,4 @@ package com.fronzec.plugins.harvester.batch;
  *                                 non-retryable, causing the job to fail (restart demo)
  */
 public record HarvestRow(
-        long id,
-        String payload,
-        boolean poisonFlag,
-        int transientFailUntilAttempt,
-        boolean abortFlag) {}
+        long id, String payload, boolean poisonFlag, int transientFailUntilAttempt, boolean abortFlag) {}

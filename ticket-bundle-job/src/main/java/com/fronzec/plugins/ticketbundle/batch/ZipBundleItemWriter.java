@@ -61,8 +61,7 @@ public class ZipBundleItemWriter implements ItemWriter<GeneratedFileRow> {
             // See design section 7: skip-and-count is the v2 enhancement via faultTolerant().
             if (!Files.exists(sourcePath)) {
                 throw new IllegalStateException(
-                        "source PDF missing for ticket id=" + row.ticketId()
-                                + ": " + row.storagePath());
+                        "source PDF missing for ticket id=" + row.ticketId() + ": " + row.storagePath());
             }
 
             // Lazy-open the temp ZIP on the first item of the first chunk.

@@ -16,9 +16,6 @@ public class GeneratedFileRowMapper implements RowMapper<GeneratedFileRow> {
 
     @Override
     public GeneratedFileRow mapRow(ResultSet rs, int rowNum) throws SQLException {
-        return new GeneratedFileRow(
-                rs.getLong("id"),
-                rs.getLong("ticket_id"),
-                rs.getString("storage_path"));
+        return new GeneratedFileRow(rs.getLong("id"), rs.getLong("ticket_id"), rs.getString("storage_path"));
     }
 }

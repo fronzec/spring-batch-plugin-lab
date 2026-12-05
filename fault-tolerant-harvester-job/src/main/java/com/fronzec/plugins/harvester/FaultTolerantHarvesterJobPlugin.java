@@ -90,10 +90,9 @@ public class FaultTolerantHarvesterJobPlugin implements BatchJobPlugin {
      * <p>Idempotency for already-processed rows on restart is handled entirely by the writer's
      * {@code UPDATE … WHERE processed = FALSE} guard — a no-op for rows already committed.
      */
-    private static final String READER_SQL =
-            "SELECT id, payload, poison_flag, transient_fail_until_attempt, abort_flag"
-                    + " FROM harvest_source"
-                    + " ORDER BY id";
+    private static final String READER_SQL = "SELECT id, payload, poison_flag, transient_fail_until_attempt, abort_flag"
+            + " FROM harvest_source"
+            + " ORDER BY id";
 
     @Override
     public String getJobName() {
@@ -196,16 +195,16 @@ public class FaultTolerantHarvesterJobPlugin implements BatchJobPlugin {
                 .listener((Object) stepListener)
                 .listener((Object) jobIdCapture)
                 .faultTolerant()
-                    .skipLimit(SKIP_LIMIT)
-                    .skip(PoisonItemException.class)
-                    .skip(TransientProcessingException.class)
-                    .noSkip(AbortJobException.class)
-                    .retryLimit(RETRY_LIMIT)
-                    .retry(TransientProcessingException.class)
-                    .noRetry(PoisonItemException.class)
-                    .backOffPolicy(backOffPolicy)
-                    .listener(skipListener)
-                    .listener(retryListener)
+                .skipLimit(SKIP_LIMIT)
+                .skip(PoisonItemException.class)
+                .skip(TransientProcessingException.class)
+                .noSkip(AbortJobException.class)
+                .retryLimit(RETRY_LIMIT)
+                .retry(TransientProcessingException.class)
+                .noRetry(PoisonItemException.class)
+                .backOffPolicy(backOffPolicy)
+                .listener(skipListener)
+                .listener(retryListener)
                 .build();
 
         // ── Job ───────────────────────────────────────────────────────────────────────────────

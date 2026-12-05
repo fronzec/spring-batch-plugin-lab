@@ -83,6 +83,7 @@ class FaultTolerantHarvesterRestartIntegrationTest {
      * creating a new JobInstance.
      */
     private static final String DATE_PARAM = "2026-01-01";
+
     private static final String ATTEMPT_PARAM = "1";
 
     private DataSource dataSource;
@@ -107,35 +108,32 @@ class FaultTolerantHarvesterRestartIntegrationTest {
 
         // Bootstrap Spring Batch metadata schema (BATCH_JOB_INSTANCE, BATCH_JOB_EXECUTION, …)
         try (Connection conn = ds.getConnection()) {
-            ScriptUtils.executeSqlScript(conn,
-                    new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
+            ScriptUtils.executeSqlScript(conn, new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
         }
 
         // Create application tables
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_source ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " payload VARCHAR(2048) NOT NULL,"
-                        + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
-                        + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_source ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " payload VARCHAR(2048) NOT NULL,"
+                + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
+                + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_dead_letter ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " source_id BIGINT NULL,"
-                        + " raw_payload VARCHAR(2048) NULL,"
-                        + " failure_phase VARCHAR(16) NOT NULL,"
-                        + " failure_type VARCHAR(16) NOT NULL,"
-                        + " exception_class VARCHAR(512) NOT NULL,"
-                        + " exception_msg VARCHAR(2048) NULL,"
-                        + " attempt_count INT NOT NULL DEFAULT 1,"
-                        + " job_execution_id BIGINT NOT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_dead_letter ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " source_id BIGINT NULL,"
+                + " raw_payload VARCHAR(2048) NULL,"
+                + " failure_phase VARCHAR(16) NOT NULL,"
+                + " failure_type VARCHAR(16) NOT NULL,"
+                + " exception_class VARCHAR(512) NOT NULL,"
+                + " exception_msg VARCHAR(2048) NULL,"
+                + " attempt_count INT NOT NULL DEFAULT 1,"
+                + " job_execution_id BIGINT NOT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
         // Bootstrap a single shared JobRepository — metadata persists between both launches
         JdbcJobRepositoryFactoryBean factory = new JdbcJobRepositoryFactoryBean();
@@ -157,7 +155,8 @@ class FaultTolerantHarvesterRestartIntegrationTest {
                 "INSERT INTO harvest_source (id, payload, poison_flag,"
                         + " transient_fail_until_attempt, abort_flag, processed)"
                         + " VALUES (?, ?, FALSE, 0, FALSE, FALSE)",
-                id, "payload-" + id);
+                id,
+                "payload-" + id);
     }
 
     private void insertAbortRow(long id) {
@@ -165,18 +164,17 @@ class FaultTolerantHarvesterRestartIntegrationTest {
                 "INSERT INTO harvest_source (id, payload, poison_flag,"
                         + " transient_fail_until_attempt, abort_flag, processed)"
                         + " VALUES (?, ?, FALSE, 0, TRUE, FALSE)",
-                id, "abort-row-" + id);
+                id,
+                "abort-row-" + id);
     }
 
     private boolean isProcessed(long id) {
-        Boolean result = jdbc.queryForObject(
-                "SELECT processed FROM harvest_source WHERE id = ?", Boolean.class, id);
+        Boolean result = jdbc.queryForObject("SELECT processed FROM harvest_source WHERE id = ?", Boolean.class, id);
         return Boolean.TRUE.equals(result);
     }
 
     private int deadLetterCount() {
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM harvest_dead_letter", Integer.class);
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM harvest_dead_letter", Integer.class);
         return count != null ? count : 0;
     }
 
@@ -300,8 +298,8 @@ class FaultTolerantHarvesterRestartIntegrationTest {
 
         // ── Spring Batch metadata: 2 executions, 1 JobInstance ───────────────────────────────
         // This is the definitive proof that run 2 was a RESTART and not a fresh run.
-        List<Map<String, Object>> executions = jdbc.queryForList(
-                "SELECT * FROM BATCH_JOB_EXECUTION ORDER BY JOB_EXECUTION_ID");
+        List<Map<String, Object>> executions =
+                jdbc.queryForList("SELECT * FROM BATCH_JOB_EXECUTION ORDER BY JOB_EXECUTION_ID");
         assertThat(executions)
                 .as("Exactly 2 JobExecutions must exist (run 1 FAILED + run 2 COMPLETED)")
                 .hasSize(2);
@@ -330,9 +328,8 @@ class FaultTolerantHarvesterRestartIntegrationTest {
         // Read the step execution for run 2 and check READ_COUNT.
         // chunkSize=5, rows resumed from offset 5 → rows 6-10 = 5 rows read in run 2.
         Long run2ExecutionId = (Long) executions.get(1).get("JOB_EXECUTION_ID");
-        List<Map<String, Object>> stepExecs = jdbc.queryForList(
-                "SELECT * FROM BATCH_STEP_EXECUTION WHERE JOB_EXECUTION_ID = ?",
-                run2ExecutionId);
+        List<Map<String, Object>> stepExecs =
+                jdbc.queryForList("SELECT * FROM BATCH_STEP_EXECUTION WHERE JOB_EXECUTION_ID = ?", run2ExecutionId);
         assertThat(stepExecs).hasSize(1);
         // READ_COUNT in run 2 must be 5 (rows 6-10), not 10 (all rows from scratch).
         // This proves the reader fast-forwarded past the 5 already-committed rows.

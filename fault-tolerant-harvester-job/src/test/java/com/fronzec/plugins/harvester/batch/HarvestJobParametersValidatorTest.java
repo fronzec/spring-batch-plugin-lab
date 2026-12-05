@@ -32,8 +32,7 @@ class HarvestJobParametersValidatorTest {
 
     @Test
     void validate_nullParameters_throws() {
-        assertThatThrownBy(() -> validator.validate(null))
-                .isInstanceOf(InvalidJobParametersException.class);
+        assertThatThrownBy(() -> validator.validate(null)).isInstanceOf(InvalidJobParametersException.class);
     }
 
     // ── FTH-01-A: missing DATE ────────────────────────────────────────────────
@@ -84,33 +83,28 @@ class HarvestJobParametersValidatorTest {
     @Test
     void validate_validDate_noException() {
         // DATE present and parseable — no ATTEMPT_NUMBER (optional)
-        assertThatCode(() -> validator.validate(params(VALID_DATE)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(params(VALID_DATE))).doesNotThrowAnyException();
     }
 
     @Test
     void validate_validDateWithAttemptNumber_noException() {
         // Both DATE and ATTEMPT_NUMBER present
-        JobParameters paramsWithAttempt =
-                new JobParametersBuilder()
-                        .addString("DATE", VALID_DATE)
-                        .addString("ATTEMPT_NUMBER", "1")
-                        .toJobParameters();
+        JobParameters paramsWithAttempt = new JobParametersBuilder()
+                .addString("DATE", VALID_DATE)
+                .addString("ATTEMPT_NUMBER", "1")
+                .toJobParameters();
 
-        assertThatCode(() -> validator.validate(paramsWithAttempt))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(paramsWithAttempt)).doesNotThrowAnyException();
     }
 
     @Test
     void validate_validDateWithOptionalDescription_noException() {
         // DESCRIPTION is optional and must not cause validation to fail
-        JobParameters paramsWithDesc =
-                new JobParametersBuilder()
-                        .addString("DATE", VALID_DATE)
-                        .addString("DESCRIPTION", "manual harvest run")
-                        .toJobParameters();
+        JobParameters paramsWithDesc = new JobParametersBuilder()
+                .addString("DATE", VALID_DATE)
+                .addString("DESCRIPTION", "manual harvest run")
+                .toJobParameters();
 
-        assertThatCode(() -> validator.validate(paramsWithDesc))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(paramsWithDesc)).doesNotThrowAnyException();
     }
 }

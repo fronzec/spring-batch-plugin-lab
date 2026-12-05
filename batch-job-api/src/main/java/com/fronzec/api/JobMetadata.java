@@ -5,13 +5,13 @@ import java.util.List;
 
 public interface JobMetadata {
 
-  String getDisplayName();
+    String getDisplayName();
 
-  String getDescription();
+    String getDescription();
 
-  String getAuthor();
+    String getAuthor();
 
-  List<String> getTags();
+    List<String> getTags();
 
-  Duration getEstimatedRuntime();
+    Duration getEstimatedRuntime();
 }
