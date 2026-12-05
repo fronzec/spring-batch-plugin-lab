@@ -1,6 +1,8 @@
 /* 2024-2026 */
 package com.fronzec.frbatchservice.batchjobs.plugins.loader;
 
+import static com.fronzec.frbatchservice.batchjobs.plugins.audit.AuditEventType.JAR_REPLACED;
+import static com.fronzec.frbatchservice.batchjobs.plugins.audit.AuditEventType.JOB_DELETED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -132,6 +134,18 @@ class DynamicJobLoaderServiceTest {
         var field = DynamicJobLoaderService.class.getDeclaredField("classLoaders");
         field.setAccessible(true);
         return (Map<Long, DynamicJobClassLoader>) field.get(target);
+    }
+
+    /** Asserts that the service logged exactly one audit event of {@code type}, with {@code outcome}, and returns it. */
+    private AuditEvent singleAuditEvent(AuditEventType type, String outcome) {
+        ArgumentCaptor<AuditEvent> captor = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(auditService, atLeastOnce()).logEvent(captor.capture());
+        List<AuditEvent> events = captor.getAllValues().stream()
+                .filter(event -> event.type() == type)
+                .toList();
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).outcome()).isEqualTo(outcome);
+        return events.get(0);
     }
 
     // ── Successful load ───────────────────────────────────────────────────────
@@ -495,17 +509,6 @@ class DynamicJobLoaderServiceTest {
 
     // ── Delete ────────────────────────────────────────────────────────────────
 
-    /** Returns the single {@code JOB_DELETED} audit event emitted by the service. */
-    private AuditEvent singleDeletedAuditEvent() {
-        ArgumentCaptor<AuditEvent> captor = ArgumentCaptor.forClass(AuditEvent.class);
-        verify(auditService, atLeastOnce()).logEvent(captor.capture());
-        List<AuditEvent> deleted = captor.getAllValues().stream()
-                .filter(event -> event.type() == AuditEventType.JOB_DELETED)
-                .toList();
-        assertThat(deleted).hasSize(1);
-        return deleted.get(0);
-    }
-
     @Test
     void deleteJob_loadedPlugin_unloadsDeletesRowsInOneTransactionThenDeletesJar() throws Exception {
         JobDefinitionEntity entity = createEntity(40L, "delete-loaded-job", true, LoadResult.LOADED);
@@ -538,8 +541,7 @@ class DynamicJobLoaderServiceTest {
         assertThat(jar).as("JAR must be deleted after commit").doesNotExist();
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.SUCCESS);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.SUCCESS);
         assertThat(deleted.jobName()).isEqualTo("delete-loaded-job");
     }
 
@@ -556,7 +558,7 @@ class DynamicJobLoaderServiceTest {
         verify(jobParameterTemplateRepository).deleteByJobDefinitionId(41L);
         verify(jobDefinitionRepository).deleteById(41L);
         assertThat(Path.of(validJarPath)).doesNotExist();
-        assertThat(singleDeletedAuditEvent().outcome()).isEqualTo(AuditEvent.SUCCESS);
+        singleAuditEvent(JOB_DELETED, AuditEvent.SUCCESS);
     }
 
     @Test
@@ -580,8 +582,7 @@ class DynamicJobLoaderServiceTest {
         verify(jobDefinitionRepository, never()).deleteById(any());
         assertThat(Path.of(validJarPath)).as("JAR must be kept on conflict").exists();
 
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.FAILURE);
         assertThat(deleted.details()).contains("id=42", "running execution");
     }
 
@@ -608,8 +609,7 @@ class DynamicJobLoaderServiceTest {
                 .exists();
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.FAILURE);
         assertThat(deleted.details()).contains("id=48", "execution history");
         verify(auditService, never()).logEvent(argThat(event -> event.type() == AuditEventType.JOB_UNLOADED));
     }
@@ -626,8 +626,7 @@ class DynamicJobLoaderServiceTest {
         service.deleteJob(44L);
 
         verify(jobDefinitionRepository).deleteById(44L);
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.SUCCESS);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.SUCCESS);
         assertThat(deleted.details()).contains(missingJar);
     }
 
@@ -648,8 +647,7 @@ class DynamicJobLoaderServiceTest {
 
         verify(jobDefinitionRepository).deleteById(45L);
         assertThat(undeletable).exists();
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.SUCCESS);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.SUCCESS);
         assertThat(deleted.details()).contains("orphan", undeletable.toString());
     }
 
@@ -672,8 +670,7 @@ class DynamicJobLoaderServiceTest {
                 .as("JAR must be kept when the DB delete fails")
                 .exists();
 
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.FAILURE);
         assertThat(deleted.jobName()).isEqualTo("delete-db-failure-job");
         assertThat(deleted.details()).contains("id=46", "db down");
     }
@@ -702,8 +699,7 @@ class DynamicJobLoaderServiceTest {
                 .exists();
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.FAILURE);
         assertThat(deleted.details())
                 .contains("id=49", "gained execution history while it was being deleted", "The plugin was unloaded");
     }
@@ -729,8 +725,7 @@ class DynamicJobLoaderServiceTest {
         assertThat(Path.of(validJarPath))
                 .as("JAR must be kept when the DB delete fails")
                 .exists();
-        AuditEvent deleted = singleDeletedAuditEvent();
-        assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent deleted = singleAuditEvent(JOB_DELETED, AuditEvent.FAILURE);
         assertThat(deleted.details()).contains("id=50");
     }
 
@@ -801,17 +796,6 @@ class DynamicJobLoaderServiceTest {
     private final MockMultipartFile replacementUpload =
             new MockMultipartFile("file", "replacement.jar", "application/java-archive", new byte[] {1});
 
-    /** Returns the single {@code JAR_REPLACED} audit event emitted by the service. */
-    private AuditEvent singleReplacedAuditEvent() {
-        ArgumentCaptor<AuditEvent> captor = ArgumentCaptor.forClass(AuditEvent.class);
-        verify(auditService, atLeastOnce()).logEvent(captor.capture());
-        List<AuditEvent> replaced = captor.getAllValues().stream()
-                .filter(event -> event.type() == AuditEventType.JAR_REPLACED)
-                .toList();
-        assertThat(replaced).hasSize(1);
-        return replaced.get(0);
-    }
-
     /** Creates a stored replacement JAR on disk, as {@link JarUploadService} would. */
     private JarUploadService.StoredJar storedReplacement(String jobName) throws IOException {
         Path stored = tempDir.resolve(jobName + "-" + NEW_VERSION + "-0a1b2c3d.jar");
@@ -876,8 +860,7 @@ class DynamicJobLoaderServiceTest {
         assertThat(newJar.path()).exists();
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.SUCCESS);
         assertThat(replaced.jobName()).isEqualTo("replace-job");
         assertThat(replaced.details()).contains("id=60", NEW_VERSION, "PENDING", validJarPath);
     }
@@ -903,8 +886,7 @@ class DynamicJobLoaderServiceTest {
         assertThat(result.getApprovalStatus()).isEqualTo("PENDING");
         assertThat(result.getApprovedBy()).isNull();
         assertThat(result.getEnabled()).as("enabled must be unchanged").isFalse();
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.SUCCESS);
         assertThat(replaced.details()).contains("auto-approval failed");
     }
 
@@ -946,8 +928,7 @@ class DynamicJobLoaderServiceTest {
         }
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.FAILURE);
         assertThat(replaced.details()).contains("id=62", "running execution");
         assertThat(replaced.details()).doesNotContain("force");
         assertThat(replaced.details()).contains("Nothing was changed", newJar.path() + " was deleted");
@@ -988,8 +969,7 @@ class DynamicJobLoaderServiceTest {
         }
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.FAILURE);
         assertThat(replaced.details())
                 .contains("id=63", "Main class not found", "Nothing was changed", "no new JAR was stored");
         assertThat(replaced.details()).doesNotContain("stays unloaded");
@@ -1021,8 +1001,7 @@ class DynamicJobLoaderServiceTest {
         assertThat(Path.of(validJarPath)).as("Current JAR must be kept").exists();
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.FAILURE);
         assertThat(replaced.details()).contains("id=65", "db down");
         assertThat(replaced.details()).doesNotContain("Nothing was changed");
         assertThat(replaced.details())
@@ -1067,8 +1046,7 @@ class DynamicJobLoaderServiceTest {
                 .doesNotExist();
         assertThat(Path.of(validJarPath)).as("Current JAR must be kept").exists();
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.FAILURE);
         assertThat(replaced.jobName()).isEqualTo("replace-db-failure-job");
         assertThat(replaced.details()).contains("id=64", "db down", newJar.path() + " was deleted");
     }
@@ -1109,8 +1087,7 @@ class DynamicJobLoaderServiceTest {
                 .doesNotExist();
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.FAILURE);
         assertThat(replaced.details())
                 .contains(
                         "id=66",
@@ -1147,7 +1124,7 @@ class DynamicJobLoaderServiceTest {
 
         assertThat(newJar.path()).as("The unreferenced new JAR must be deleted").doesNotExist();
         assertThat(Path.of(validJarPath)).as("The current JAR must be kept").exists();
-        assertThat(singleReplacedAuditEvent().details())
+        assertThat(singleAuditEvent(JAR_REPLACED, AuditEvent.FAILURE).details())
                 .as("audit must name the deleted new JAR")
                 .contains(newJar.path() + " was deleted");
     }
@@ -1184,8 +1161,7 @@ class DynamicJobLoaderServiceTest {
         assertThat(Path.of(validJarPath)).as("The current JAR must be kept").exists();
         assertThat(lifecycleLocksOf(service)).isEmpty();
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.FAILURE);
         assertThat(replaced.details())
                 .contains(
                         "id=67", "database unreachable", "new JAR " + newJar.path() + " was kept as a possible orphan");
@@ -1212,8 +1188,7 @@ class DynamicJobLoaderServiceTest {
 
         assertThat(result.getJarFilePath()).isEqualTo(newJar.path().toString());
         assertThat(undeletable).exists();
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.SUCCESS);
         assertThat(replaced.details()).contains("orphan", undeletable.toString());
     }
 
@@ -1231,8 +1206,7 @@ class DynamicJobLoaderServiceTest {
 
         service.replaceJar(66L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS);
 
-        AuditEvent replaced = singleReplacedAuditEvent();
-        assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+        AuditEvent replaced = singleAuditEvent(JAR_REPLACED, AuditEvent.SUCCESS);
         assertThat(replaced.details()).contains("already absent");
     }
 
