@@ -3,6 +3,7 @@ package com.fronzec.frbatchservice.batchjobs.plugins.loader;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -468,7 +469,8 @@ class DynamicJobLoadingIntegrationTest {
           .andExpect(jsonPath("$.status").value(409))
           .andExpect(jsonPath("$.error").value("Conflict"))
           .andExpect(jsonPath("$.message").value(containsString("running execution")))
-          .andExpect(jsonPath("$.message").value(containsString("force=true")))
+          .andExpect(jsonPath("$.message").value(containsString("wait")))
+          .andExpect(jsonPath("$.message").value(not(containsString("force"))))
           .andExpect(jsonPath("$.timestamp").exists())
           .andExpect(jsonPath("$.path").value(JOBS_BASE + "/definitions/" + definitionId));
 
@@ -607,14 +609,14 @@ class DynamicJobLoadingIntegrationTest {
   @Order(16)
   void deleteWithExecutionHistory_returnsConflict_andKeepsPluginRowAndJar() throws Exception {
     // Tests 12 and 13 executed the job, so job_executions_audit rows reference this definition.
-    // The history guard runs before unload, so even force=true must leave everything intact.
+    // The history guard runs before unload, so the rejected delete must leave everything intact.
     assertThat(jobExecutionAuditRepository.existsByJobDefinitionId(definitionId)).isTrue();
     assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
     Path storedJar =
         Path.of(jobDefinitionRepository.findById(definitionId).orElseThrow().getJarFilePath());
 
     mockMvc
-        .perform(delete(JOBS_BASE + "/definitions/" + definitionId).param("force", "true"))
+        .perform(delete(JOBS_BASE + "/definitions/" + definitionId))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.status").value(409))
         .andExpect(jsonPath("$.error").value("Conflict"))
@@ -762,7 +764,7 @@ class DynamicJobLoadingIntegrationTest {
         .existsByJobDefinitionId(definitionId);
 
     mockMvc
-        .perform(delete(JOBS_BASE + "/definitions/" + definitionId).param("force", "true"))
+        .perform(delete(JOBS_BASE + "/definitions/" + definitionId))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.status").value(409))
         .andExpect(jsonPath("$.error").value("Conflict"))
@@ -791,6 +793,18 @@ class DynamicJobLoadingIntegrationTest {
     assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
     Path storedJar =
         Path.of(jobDefinitionRepository.findById(definitionId).orElseThrow().getJarFilePath());
+    assertThat(storedJar).exists();
+
+    // force was removed from DELETE: sending it is rejected before anything is touched.
+    mockMvc
+        .perform(delete(JOBS_BASE + "/definitions/" + definitionId).param("force", "true"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.error").value("Bad Request"))
+        .andExpect(jsonPath("$.message").value(containsString("force")))
+        .andExpect(jsonPath("$.path").value(JOBS_BASE + "/definitions/" + definitionId));
+    assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
+    assertThat(jobDefinitionRepository.existsById(definitionId)).isTrue();
     assertThat(storedJar).exists();
 
     mockMvc

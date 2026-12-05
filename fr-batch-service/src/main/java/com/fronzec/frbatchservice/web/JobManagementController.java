@@ -337,29 +337,40 @@ public class JobManagementController {
 
     /**
      * Deletes a job definition as one lifecycle-coordinated operation, delegated to
-     * {@link DynamicJobLoaderService#deleteJob(Long, boolean)}: the plugin is unloaded
-     * first (unregistered and its classloader released), the parameter templates and
+     * {@link DynamicJobLoaderService#deleteJob(Long)}: the plugin is unloaded first
+     * (unregistered and its classloader released), the parameter templates and
      * definition row are deleted in one database transaction, and the JAR file is
      * removed from disk only after that transaction commits.
      *
      * <p>Returns {@code 204 No Content} on success, {@code 404 Not Found} if the
      * definition does not exist, and {@code 409 Conflict} if the definition has
-     * execution history (disable it instead; {@code force} does not bypass this) or
-     * if the job has running executions and {@code force} is {@code false}. On a
-     * conflict nothing is unloaded or deleted. A missing JAR file, or a JAR that
-     * cannot be removed after commit, does not fail the request; an orphan JAR is
-     * logged and named in the {@code JOB_DELETED} audit.
+     * execution history (disable it instead) or if the job has running executions
+     * (wait for them to finish). On a conflict nothing is unloaded or deleted. A
+     * missing JAR file, or a JAR that cannot be removed after commit, does not fail
+     * the request; an orphan JAR is logged and named in the {@code JOB_DELETED} audit.
+     *
+     * <p>The former {@code force} parameter was removed: it only skipped the
+     * running-execution guard, which the execution-history guard already shadows for
+     * audited jobs. A request that still sends {@code force} gets {@code 400 Bad
+     * Request} and nothing is touched, so no caller believes a guard was bypassed.
      *
      * @param id    the job definition ID
-     * @param force if {@code true}, delete even when executions are running; running
-     *              executions are not stopped, and the execution-history guard still
-     *              applies
+     * @param force must be absent; present only to reject callers that still send it
      * @return {@code 204 No Content} on success
+     * @throws RemovedRequestParameterException if {@code force} is sent
      */
     @DeleteMapping("/definitions/{id}")
     public ResponseEntity<Void> deleteDefinition(
-            @PathVariable long id, @RequestParam(defaultValue = "false") boolean force) {
-        loaderService.deleteJob(id, force);
+            @PathVariable long id,
+            @RequestParam(name = "force", required = false) String force) {
+        if (force != null) {
+            throw new RemovedRequestParameterException(
+                    "The force parameter was removed from DELETE /jobs/definitions/{id}: a"
+                            + " definition with running executions or execution history cannot be"
+                            + " deleted. Retry without force once the executions finish, or disable"
+                            + " the definition instead.");
+        }
+        loaderService.deleteJob(id);
         return ResponseEntity.noContent().build();
     }
 
