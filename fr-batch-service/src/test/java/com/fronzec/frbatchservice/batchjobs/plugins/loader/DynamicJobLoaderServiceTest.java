@@ -1,8 +1,9 @@
 /* 2024-2026 */
 package com.fronzec.frbatchservice.batchjobs.plugins.loader;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.*;
 
 import com.fronzec.api.BatchJobPlugin;
@@ -32,7 +33,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -153,11 +156,11 @@ class DynamicJobLoaderServiceTest {
 
       LoadResult result = service.loadJob(1L);
 
-      assertEquals("test-job", result.jobName());
-      assertEquals(LoadResult.LOADED, result.status());
-      assertTrue(result.message().contains("Successfully loaded"));
-      assertEquals(LoadResult.LOADED, entity.getLoadStatus());
-      assertNull(entity.getLoadError());
+      assertThat(result.jobName()).isEqualTo("test-job");
+      assertThat(result.status()).isEqualTo(LoadResult.LOADED);
+      assertThat(result.message()).contains("Successfully loaded");
+      assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.LOADED);
+      assertThat(entity.getLoadError()).isNull();
 
       verify(pluginRegistryService)
           .registerDynamicPlugin(any(BatchJobPlugin.class));
@@ -174,9 +177,9 @@ class DynamicJobLoaderServiceTest {
     when(jobDefinitionRepository.findById(2L)).thenReturn(Optional.of(entity));
 
     JobLoadException ex = assertThrows(JobLoadException.class, () -> service.loadJob(2L));
-    assertTrue(ex.getMessage().contains("JAR file not found"));
-    assertEquals(LoadResult.FAILED, entity.getLoadStatus());
-    assertNotNull(entity.getLoadError());
+    assertThat(ex).hasMessageContaining("JAR file not found");
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
+    assertThat(entity.getLoadError()).isNotNull();
   }
 
   @Test
@@ -190,14 +193,10 @@ class DynamicJobLoaderServiceTest {
 
     JobLoadException ex =
         assertThrows(JobLoadException.class, () -> service.loadJob(18L));
-    assertTrue(
-        ex.getMessage().contains("Checksum mismatch"),
-        "Expected 'Checksum mismatch' but got: " + ex.getMessage());
-    assertEquals(LoadResult.FAILED, entity.getLoadStatus());
-    assertNotNull(entity.getLoadError());
-    assertTrue(
-        entity.getLoadError().contains("Checksum mismatch"),
-        "Expected loadError to contain 'Checksum mismatch' but got: " + entity.getLoadError());
+    assertThat(ex).hasMessageContaining("Checksum mismatch");
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
+    assertThat(entity.getLoadError()).isNotNull();
+    assertThat(entity.getLoadError()).contains("Checksum mismatch");
   }
 
   @Test
@@ -214,11 +213,9 @@ class DynamicJobLoaderServiceTest {
             })) {
 
       JobLoadException ex = assertThrows(JobLoadException.class, () -> service.loadJob(3L));
-      assertTrue(
-          ex.getMessage().contains("does not implement BatchJobPlugin"),
-          "Expected 'does not implement' but got: " + ex.getMessage());
-      assertEquals(LoadResult.FAILED, entity.getLoadStatus());
-      assertNotNull(entity.getLoadError());
+      assertThat(ex).hasMessageContaining("does not implement BatchJobPlugin");
+      assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
+      assertThat(entity.getLoadError()).isNotNull();
     }
   }
 
@@ -237,10 +234,8 @@ class DynamicJobLoaderServiceTest {
             })) {
 
       JobLoadException ex = assertThrows(JobLoadException.class, () -> service.loadJob(4L));
-      assertTrue(
-          ex.getMessage().contains("declares jobName="),
-          "Expected 'declares jobName=' but got: " + ex.getMessage());
-      assertEquals(LoadResult.FAILED, entity.getLoadStatus());
+      assertThat(ex).hasMessageContaining("declares jobName=");
+      assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
     }
   }
 
@@ -259,11 +254,9 @@ class DynamicJobLoaderServiceTest {
             })) {
 
       JobLoadException ex = assertThrows(JobLoadException.class, () -> service.loadJob(5L));
-      assertTrue(
-          ex.getMessage().contains("Failed to load job"),
-          "Expected 'Failed to load job' but got: " + ex.getMessage());
-      assertEquals(LoadResult.FAILED, entity.getLoadStatus());
-      assertNotNull(entity.getLoadError());
+      assertThat(ex).hasMessageContaining("Failed to load job");
+      assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
+      assertThat(entity.getLoadError()).isNotNull();
     }
   }
 
@@ -285,11 +278,9 @@ class DynamicJobLoaderServiceTest {
             })) {
 
       JobLoadException ex = assertThrows(JobLoadException.class, () -> service.loadJob(17L));
-      assertTrue(
-          ex.getMessage().contains("configureJob failed"),
-          "Expected 'configureJob failed' but got: " + ex.getMessage());
-      assertEquals(LoadResult.FAILED, entity.getLoadStatus());
-      assertNotNull(entity.getLoadError());
+      assertThat(ex).hasMessageContaining("configureJob failed");
+      assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
+      assertThat(entity.getLoadError()).isNotNull();
     }
   }
 
@@ -319,10 +310,10 @@ class DynamicJobLoaderServiceTest {
       DynamicJobClassLoader candidate = mocked.constructed().getFirst();
       InOrder rollbackOrder = inOrder(pluginRegistryService, candidate);
 
-      assertSame(loadFailure, thrown.getCause());
+      assertThat(thrown.getCause()).isSameAs(loadFailure);
       rollbackOrder.verify(pluginRegistryService).unregisterDynamicPlugin("test-job");
       rollbackOrder.verify(candidate).cleanup();
-      assertFalse(classLoadersOf(service).containsKey(19L));
+      assertThat(classLoadersOf(service)).doesNotContainKey(19L);
     }
   }
 
@@ -353,9 +344,9 @@ class DynamicJobLoaderServiceTest {
           assertThrows(JobLoadException.class, () -> service.loadJob(20L));
       DynamicJobClassLoader candidate = mocked.constructed().getFirst();
 
-      assertSame(loadFailure, thrown.getCause());
-      assertSame(rollbackFailure, loadFailure.getSuppressed()[0]);
-      assertSame(candidate, classLoadersOf(service).get(20L));
+      assertThat(thrown.getCause()).isSameAs(loadFailure);
+      assertThat(loadFailure.getSuppressed()[0]).isSameAs(rollbackFailure);
+      assertThat(classLoadersOf(service).get(20L)).isSameAs(candidate);
       verify(candidate, never()).cleanup();
     }
   }
@@ -382,17 +373,17 @@ class DynamicJobLoaderServiceTest {
       JobLoadException thrown =
           assertThrows(JobLoadException.class, () -> service.loadJob(21L));
 
-      assertSame(initialFailure, thrown.getCause());
-      assertEquals(LoadResult.FAILED, entity.getLoadStatus());
-      assertEquals("persisting LOADING failed", entity.getLoadError());
-      assertTrue(mocked.constructed().isEmpty(), "no classloader may be created");
+      assertThat(thrown.getCause()).isSameAs(initialFailure);
+      assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
+      assertThat(entity.getLoadError()).isEqualTo("persisting LOADING failed");
+      assertThat(mocked.constructed()).as("no classloader may be created").isEmpty();
     }
 
     verify(pluginRegistryService, never()).registerDynamicPlugin(any());
     verify(auditService)
         .logEvent(argThat(event -> AuditEvent.FAILURE.equals(event.outcome())));
-    assertTrue(classLoadersOf(service).isEmpty());
-    assertTrue(lifecycleLocksOf(service).isEmpty(), "lifecycle lock must be released");
+    assertThat(classLoadersOf(service)).isEmpty();
+    assertThat(lifecycleLocksOf(service)).as("lifecycle lock must be released").isEmpty();
   }
 
   @Test
@@ -408,9 +399,9 @@ class DynamicJobLoaderServiceTest {
 
     JobLoadException thrown = assertThrows(JobLoadException.class, () -> service.loadJob(22L));
 
-    assertSame(initialFailure, thrown.getCause());
-    assertArrayEquals(new Throwable[] {failedSaveFailure}, initialFailure.getSuppressed());
-    assertEquals(LoadResult.FAILED, entity.getLoadStatus());
+    assertThat(thrown.getCause()).isSameAs(initialFailure);
+    assertThat(initialFailure.getSuppressed()).containsExactly(new Throwable[]{failedSaveFailure});
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
   }
 
   @Test
@@ -432,9 +423,9 @@ class DynamicJobLoaderServiceTest {
 
       LoadResult result = service.loadJob(23L);
 
-      assertEquals(LoadResult.LOADED, result.status());
-      assertEquals(LoadResult.LOADED, entity.getLoadStatus());
-      assertEquals(1, mocked.constructed().size());
+      assertThat(result.status()).isEqualTo(LoadResult.LOADED);
+      assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.LOADED);
+      assertThat(mocked.constructed()).hasSize(1);
       verify(pluginRegistryService, times(1)).registerDynamicPlugin(any());
     }
   }
@@ -454,9 +445,9 @@ class DynamicJobLoaderServiceTest {
 
     assertThrows(NoSuchElementException.class, () -> service.loadJob(999L));
 
-    assertTrue(
-        lifecycleLocksOf(service).isEmpty(),
-        "loadJob must not retain a per-definition lock for a nonexistent id");
+    assertThat(lifecycleLocksOf(service))
+        .as("loadJob must not retain a per-definition lock for a nonexistent id")
+        .isEmpty();
   }
 
   @Test
@@ -467,7 +458,7 @@ class DynamicJobLoaderServiceTest {
 
     IllegalStateException ex =
         assertThrows(IllegalStateException.class, () -> service.loadJob(6L));
-    assertTrue(ex.getMessage().contains("disabled"));
+    assertThat(ex).hasMessageContaining("disabled");
   }
 
   @Test
@@ -482,7 +473,7 @@ class DynamicJobLoaderServiceTest {
 
     IllegalStateException ex =
         assertThrows(IllegalStateException.class, () -> service.loadJob(7L));
-    assertTrue(ex.getMessage().contains("already loaded"));
+    assertThat(ex).hasMessageContaining("already loaded");
   }
 
   // ── Unload ────────────────────────────────────────────────────────────────
@@ -501,12 +492,12 @@ class DynamicJobLoaderServiceTest {
 
     LoadResult result = service.unloadJob(8L, false);
 
-    assertEquals("unloadable-job", result.jobName());
-    assertEquals(LoadResult.UNLOADED, result.status());
-    assertEquals(LoadResult.UNLOADED, entity.getLoadStatus());
+    assertThat(result.jobName()).isEqualTo("unloadable-job");
+    assertThat(result.status()).isEqualTo(LoadResult.UNLOADED);
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.UNLOADED);
     verify(pluginRegistryService).unregisterDynamicPlugin("unloadable-job");
     verify(classLoader).cleanup();
-    assertFalse(classLoadersOf(service).containsKey(8L));
+    assertThat(classLoadersOf(service)).doesNotContainKey(8L);
   }
 
   @Test
@@ -520,8 +511,7 @@ class DynamicJobLoaderServiceTest {
 
     JobUnloadConflictException ex =
         assertThrows(JobUnloadConflictException.class, () -> service.unloadJob(9L, false));
-    assertTrue(ex.getMessage().contains("running execution"));
-    assertTrue(ex.getMessage().contains("force=true"), ex.getMessage());
+    assertThat(ex).hasMessageContainingAll("running execution", "force=true");
     verify(pluginRegistryService, never()).unregisterDynamicPlugin(any());
   }
 
@@ -535,7 +525,7 @@ class DynamicJobLoaderServiceTest {
 
     LoadResult result = service.unloadJob(10L, true);
 
-    assertEquals(LoadResult.UNLOADED, result.status());
+    assertThat(result.status()).isEqualTo(LoadResult.UNLOADED);
     verify(pluginRegistryService).unregisterDynamicPlugin("force-unload-job");
   }
 
@@ -556,7 +546,7 @@ class DynamicJobLoaderServiceTest {
         captor.getAllValues().stream()
             .filter(event -> event.type() == AuditEventType.JOB_DELETED)
             .toList();
-    assertEquals(1, deleted.size(), "Expected exactly one JOB_DELETED audit event: " + deleted);
+    assertThat(deleted).hasSize(1);
     return deleted.get(0);
   }
 
@@ -573,7 +563,7 @@ class DynamicJobLoaderServiceTest {
         .thenReturn(Collections.emptySet());
     doAnswer(
             invocation -> {
-              assertTrue(Files.exists(jar), "JAR must still exist when the transaction commits");
+              assertThat(jar).as("JAR must still exist when the transaction commits").exists();
               return null;
             })
         .when(transactionManager)
@@ -589,18 +579,19 @@ class DynamicJobLoaderServiceTest {
     order.verify(jobDefinitionRepository).deleteById(40L);
     order.verify(transactionManager).commit(any());
     verify(classLoader).cleanup();
-    assertFalse(classLoadersOf(service).containsKey(40L));
-    assertFalse(Files.exists(jar), "JAR must be deleted after commit");
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(classLoadersOf(service)).doesNotContainKey(40L);
+    assertThat(jar).as("JAR must be deleted after commit").doesNotExist();
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.SUCCESS, deleted.outcome());
-    assertEquals("delete-loaded-job", deleted.jobName());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.SUCCESS);
+    assertThat(deleted.jobName()).isEqualTo("delete-loaded-job");
   }
 
   @Test
   void deleteJob_notLoadedDefinition_succeeds() {
-    JobDefinitionEntity entity = createEntity(41L, "delete-unloaded-job", true, LoadResult.UNLOADED);
+    JobDefinitionEntity entity =
+        createEntity(41L, "delete-unloaded-job", true, LoadResult.UNLOADED);
 
     when(jobDefinitionRepository.findById(41L)).thenReturn(Optional.of(entity));
     when(jobExecutionAuditRepository.existsByJobDefinitionId(41L)).thenReturn(false);
@@ -611,8 +602,8 @@ class DynamicJobLoaderServiceTest {
 
     verify(jobParameterTemplateRepository).deleteByJobDefinitionId(41L);
     verify(jobDefinitionRepository).deleteById(41L);
-    assertFalse(Files.exists(Path.of(validJarPath)));
-    assertEquals(AuditEvent.SUCCESS, singleDeletedAuditEvent().outcome());
+    assertThat(Path.of(validJarPath)).doesNotExist();
+    assertThat(singleDeletedAuditEvent().outcome()).isEqualTo(AuditEvent.SUCCESS);
   }
 
   @Test
@@ -628,21 +619,19 @@ class DynamicJobLoaderServiceTest {
 
     JobDeleteConflictException ex =
         assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(42L));
-    assertTrue(ex.getMessage().contains("running execution"), ex.getMessage());
-    assertTrue(ex.getMessage().contains("wait"), ex.getMessage());
-    assertFalse(ex.getMessage().contains("force"), ex.getMessage());
+    assertThat(ex).hasMessageContainingAll("running execution", "wait");
+    assertThat(ex.getMessage()).doesNotContain("force");
 
     verify(pluginRegistryService, never()).unregisterDynamicPlugin(any());
     verify(classLoader, never()).cleanup();
-    assertSame(classLoader, classLoadersOf(service).get(42L));
+    assertThat(classLoadersOf(service).get(42L)).isSameAs(classLoader);
     verifyNoInteractions(jobParameterTemplateRepository, transactionManager);
     verify(jobDefinitionRepository, never()).deleteById(any());
-    assertTrue(Files.exists(Path.of(validJarPath)), "JAR must be kept on conflict");
+    assertThat(Path.of(validJarPath)).as("JAR must be kept on conflict").exists();
 
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, deleted.outcome());
-    assertTrue(deleted.details().contains("id=42"), deleted.details());
-    assertTrue(deleted.details().contains("running execution"), deleted.details());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(deleted.details()).contains("id=42", "running execution");
   }
 
   @Test
@@ -656,23 +645,21 @@ class DynamicJobLoaderServiceTest {
 
     JobDeleteConflictException ex =
         assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(48L));
-    assertTrue(ex.getMessage().contains("execution history"), ex.getMessage());
-    assertTrue(ex.getMessage().contains("disable"), ex.getMessage());
+    assertThat(ex).hasMessageContainingAll("execution history", "disable");
 
     verifyNoInteractions(
         pluginRegistryService, jobRepository, jobParameterTemplateRepository, transactionManager);
     verify(classLoader, never()).cleanup();
-    assertSame(classLoader, classLoadersOf(service).get(48L));
+    assertThat(classLoadersOf(service).get(48L)).isSameAs(classLoader);
     verify(jobDefinitionRepository, never()).save(any());
     verify(jobDefinitionRepository, never()).deleteById(any());
-    assertEquals(LoadResult.LOADED, entity.getLoadStatus());
-    assertTrue(Files.exists(Path.of(validJarPath)), "JAR must be kept on a history conflict");
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.LOADED);
+    assertThat(Path.of(validJarPath)).as("JAR must be kept on a history conflict").exists();
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, deleted.outcome());
-    assertTrue(deleted.details().contains("id=48"), deleted.details());
-    assertTrue(deleted.details().contains("execution history"), deleted.details());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(deleted.details()).contains("id=48", "execution history");
     verify(auditService, never())
         .logEvent(argThat(event -> event.type() == AuditEventType.JOB_UNLOADED));
   }
@@ -690,8 +677,8 @@ class DynamicJobLoaderServiceTest {
 
     verify(jobDefinitionRepository).deleteById(44L);
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.SUCCESS, deleted.outcome());
-    assertTrue(deleted.details().contains(missingJar), deleted.details());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.SUCCESS);
+    assertThat(deleted.details()).contains(missingJar);
   }
 
   @Test
@@ -710,11 +697,10 @@ class DynamicJobLoaderServiceTest {
     assertDoesNotThrow(() -> service.deleteJob(45L));
 
     verify(jobDefinitionRepository).deleteById(45L);
-    assertTrue(Files.exists(undeletable));
+    assertThat(undeletable).exists();
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.SUCCESS, deleted.outcome());
-    assertTrue(deleted.details().contains("orphan"), deleted.details());
-    assertTrue(deleted.details().contains(undeletable.toString()), deleted.details());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.SUCCESS);
+    assertThat(deleted.details()).contains("orphan", undeletable.toString());
   }
 
   @Test
@@ -729,16 +715,15 @@ class DynamicJobLoaderServiceTest {
     DataIntegrityViolationException thrown =
         assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(46L));
 
-    assertSame(failure, thrown);
+    assertThat(thrown).isSameAs(failure);
     verify(transactionManager).rollback(any());
     verify(transactionManager, never()).commit(any());
-    assertTrue(Files.exists(Path.of(validJarPath)), "JAR must be kept when the DB delete fails");
+    assertThat(Path.of(validJarPath)).as("JAR must be kept when the DB delete fails").exists();
 
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, deleted.outcome());
-    assertEquals("delete-db-failure-job", deleted.jobName());
-    assertTrue(deleted.details().contains("id=46"), deleted.details());
-    assertTrue(deleted.details().contains("db down"), deleted.details());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(deleted.jobName()).isEqualTo("delete-db-failure-job");
+    assertThat(deleted.details()).contains("id=46", "db down");
   }
 
   @Test
@@ -755,24 +740,22 @@ class DynamicJobLoaderServiceTest {
     JobDeleteConflictException thrown =
         assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(49L));
 
-    assertSame(failure, thrown.getCause());
-    assertTrue(thrown.getMessage().contains("execution history"), thrown.getMessage());
-    assertTrue(thrown.getMessage().contains("id=49"), thrown.getMessage());
-    assertTrue(
-        thrown.getMessage().contains("POST /jobs/definitions/49/load"), thrown.getMessage());
+    assertThat(thrown.getCause()).isSameAs(failure);
+    assertThat(thrown)
+        .hasMessageContainingAll("execution history", "id=49", "POST /jobs/definitions/49/load");
     verify(transactionManager).rollback(any());
     verify(transactionManager, never()).commit(any());
     verify(pluginRegistryService).unregisterDynamicPlugin("delete-race-job");
-    assertTrue(Files.exists(Path.of(validJarPath)), "JAR must be kept when the delete conflicts");
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(Path.of(validJarPath)).as("JAR must be kept when the delete conflicts").exists();
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, deleted.outcome());
-    assertTrue(deleted.details().contains("id=49"), deleted.details());
-    assertTrue(
-        deleted.details().contains("gained execution history while it was being deleted"),
-        deleted.details());
-    assertTrue(deleted.details().contains("The plugin was unloaded"), deleted.details());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(deleted.details())
+        .contains(
+            "id=49",
+            "gained execution history while it was being deleted",
+            "The plugin was unloaded");
   }
 
   @Test
@@ -791,12 +774,12 @@ class DynamicJobLoaderServiceTest {
     DataIntegrityViolationException thrown =
         assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(50L));
 
-    assertSame(failure, thrown);
-    assertTrue(List.of(thrown.getSuppressed()).contains(readFailure));
-    assertTrue(Files.exists(Path.of(validJarPath)), "JAR must be kept when the DB delete fails");
+    assertThat(thrown).isSameAs(failure);
+    assertThat(List.of(thrown.getSuppressed())).contains(readFailure);
+    assertThat(Path.of(validJarPath)).as("JAR must be kept when the DB delete fails").exists();
     AuditEvent deleted = singleDeletedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, deleted.outcome());
-    assertTrue(deleted.details().contains("id=50"), deleted.details());
+    assertThat(deleted.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(deleted.details()).contains("id=50");
   }
 
   @Test
@@ -805,7 +788,7 @@ class DynamicJobLoaderServiceTest {
 
     assertThrows(NoSuchElementException.class, () -> service.deleteJob(999L));
 
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(lifecycleLocksOf(service)).isEmpty();
     verify(jobDefinitionRepository, never()).deleteById(any());
     verifyNoInteractions(pluginRegistryService, jobParameterTemplateRepository);
   }
@@ -833,7 +816,7 @@ class DynamicJobLoaderServiceTest {
     doAnswer(
             invocation -> {
               dbDeleteEntered.countDown();
-              assertTrue(releaseDbDelete.await(5, TimeUnit.SECONDS));
+              assertThat(releaseDbDelete.await(5, TimeUnit.SECONDS)).isTrue();
               return null;
             })
         .when(jobDefinitionRepository)
@@ -842,18 +825,18 @@ class DynamicJobLoaderServiceTest {
     ExecutorService pool = Executors.newFixedThreadPool(2);
     try {
       Future<?> delete = pool.submit(() -> service.deleteJob(47L));
-      assertTrue(dbDeleteEntered.await(5, TimeUnit.SECONDS));
+      assertThat(dbDeleteEntered.await(5, TimeUnit.SECONDS)).isTrue();
 
       Future<?> concurrentUnload = pool.submit(() -> service.unloadJob(47L, true));
-      assertFalse(
-          secondUnregisterEntered.await(250, TimeUnit.MILLISECONDS),
-          "Concurrent unload must not enter while delete owns the lifecycle lock");
+      assertThat(secondUnregisterEntered.await(250, TimeUnit.MILLISECONDS))
+          .as("Concurrent unload must not enter while delete owns the lifecycle lock")
+          .isFalse();
 
       releaseDbDelete.countDown();
       delete.get(5, TimeUnit.SECONDS);
       concurrentUnload.get(5, TimeUnit.SECONDS);
-      assertEquals(2, unregisterCalls.get());
-      assertTrue(lifecycleLocksOf(service).isEmpty());
+      assertThat(unregisterCalls.get()).isEqualTo(2);
+      assertThat(lifecycleLocksOf(service)).isEmpty();
     } finally {
       releaseDbDelete.countDown();
       pool.shutdownNow();
@@ -876,7 +859,7 @@ class DynamicJobLoaderServiceTest {
         captor.getAllValues().stream()
             .filter(event -> event.type() == AuditEventType.JAR_REPLACED)
             .toList();
-    assertEquals(1, replaced.size(), "Expected exactly one JAR_REPLACED audit event: " + replaced);
+    assertThat(replaced).hasSize(1);
     return replaced.get(0);
   }
 
@@ -912,7 +895,7 @@ class DynamicJobLoaderServiceTest {
     stubSaveReturnsArgument();
     doAnswer(
             invocation -> {
-              assertTrue(Files.exists(oldJar), "Old JAR must still exist when the update commits");
+              assertThat(oldJar).as("Old JAR must still exist when the update commits").exists();
               return null;
             })
         .when(transactionManager)
@@ -928,31 +911,28 @@ class DynamicJobLoaderServiceTest {
     order.verify(transactionManager).commit(any());
     order.verify(jarUploadService).autoApproveIfEnabled(result);
     verify(classLoader).cleanup();
-    assertFalse(classLoadersOf(service).containsKey(60L));
+    assertThat(classLoadersOf(service)).doesNotContainKey(60L);
 
-    assertEquals(60L, result.getId());
-    assertEquals("replace-job", result.getJobName());
-    assertEquals(newJar.path().toString(), result.getJarFilePath());
-    assertEquals("new-checksum", result.getJarChecksum());
-    assertEquals(NEW_VERSION, result.getVersion());
-    assertEquals(NEW_MAIN_CLASS, result.getMainClassName());
-    assertEquals("PENDING", result.getApprovalStatus());
-    assertNull(result.getApprovedBy());
-    assertNull(result.getApprovedAt());
-    assertEquals(LoadResult.UNLOADED, result.getLoadStatus());
-    assertTrue(result.getEnabled(), "enabled must be unchanged");
+    assertThat(result.getId()).isEqualTo(60L);
+    assertThat(result.getJobName()).isEqualTo("replace-job");
+    assertThat(result.getJarFilePath()).isEqualTo(newJar.path().toString());
+    assertThat(result.getJarChecksum()).isEqualTo("new-checksum");
+    assertThat(result.getVersion()).isEqualTo(NEW_VERSION);
+    assertThat(result.getMainClassName()).isEqualTo(NEW_MAIN_CLASS);
+    assertThat(result.getApprovalStatus()).isEqualTo("PENDING");
+    assertThat(result.getApprovedBy()).isNull();
+    assertThat(result.getApprovedAt()).isNull();
+    assertThat(result.getLoadStatus()).isEqualTo(LoadResult.UNLOADED);
+    assertThat(result.getEnabled()).as("enabled must be unchanged").isTrue();
 
-    assertFalse(Files.exists(oldJar), "Old JAR must be deleted after commit");
-    assertTrue(Files.exists(newJar.path()));
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(oldJar).as("Old JAR must be deleted after commit").doesNotExist();
+    assertThat(newJar.path()).exists();
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.SUCCESS, replaced.outcome());
-    assertEquals("replace-job", replaced.jobName());
-    assertTrue(replaced.details().contains("id=60"), replaced.details());
-    assertTrue(replaced.details().contains(NEW_VERSION), replaced.details());
-    assertTrue(replaced.details().contains("PENDING"), replaced.details());
-    assertTrue(replaced.details().contains(validJarPath), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+    assertThat(replaced.jobName()).isEqualTo("replace-job");
+    assertThat(replaced.details()).contains("id=60", NEW_VERSION, "PENDING", validJarPath);
   }
 
   @Test
@@ -977,12 +957,12 @@ class DynamicJobLoaderServiceTest {
     JobDefinitionEntity result =
         service.replaceJar(61L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS);
 
-    assertEquals("PENDING", result.getApprovalStatus());
-    assertNull(result.getApprovedBy());
-    assertFalse(result.getEnabled(), "enabled must be unchanged");
+    assertThat(result.getApprovalStatus()).isEqualTo("PENDING");
+    assertThat(result.getApprovedBy()).isNull();
+    assertThat(result.getEnabled()).as("enabled must be unchanged").isFalse();
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.SUCCESS, replaced.outcome());
-    assertTrue(replaced.details().contains("auto-approval failed"), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+    assertThat(replaced.details()).contains("auto-approval failed");
   }
 
   @Test
@@ -1003,32 +983,31 @@ class DynamicJobLoaderServiceTest {
         assertThrows(
             JobUnloadConflictException.class,
             () -> service.replaceJar(62L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
-    assertTrue(conflict.getMessage().contains("running execution"), conflict.getMessage());
-    assertTrue(conflict.getMessage().contains("wait"), conflict.getMessage());
-    assertFalse(conflict.getMessage().contains("force"), conflict.getMessage());
+    assertThat(conflict).hasMessageContainingAll("running execution", "wait");
+    assertThat(conflict.getMessage()).doesNotContain("force");
 
     verifyNoInteractions(transactionManager);
     verify(jarUploadService, never()).autoApproveIfEnabled(any());
     verify(pluginRegistryService, never()).unregisterDynamicPlugin(any());
     verify(classLoader, never()).cleanup();
-    assertSame(classLoader, classLoadersOf(service).get(62L));
+    assertThat(classLoadersOf(service).get(62L)).isSameAs(classLoader);
     verify(jobDefinitionRepository, never()).save(any());
-    assertEquals(validJarPath, entity.getJarFilePath());
-    assertEquals(LoadResult.LOADED, entity.getLoadStatus(), "the plugin must stay loaded");
-    assertTrue(Files.exists(Path.of(validJarPath)), "Current JAR must be kept on conflict");
-    assertFalse(Files.exists(newJar.path()), "The stored new JAR must be discarded on conflict");
+    assertThat(entity.getJarFilePath()).isEqualTo(validJarPath);
+    assertThat(entity.getLoadStatus())
+        .as("the plugin must stay loaded")
+        .isEqualTo(LoadResult.LOADED);
+    assertThat(Path.of(validJarPath)).as("Current JAR must be kept on conflict").exists();
+    assertThat(newJar.path()).as("The stored new JAR must be discarded on conflict").doesNotExist();
     try (var files = Files.list(tempDir)) {
-      assertEquals(1, files.count(), "No new JAR may be left behind");
+      assertThat(files.count()).as("No new JAR may be left behind").isOne();
     }
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, replaced.outcome());
-    assertTrue(replaced.details().contains("id=62"), replaced.details());
-    assertTrue(replaced.details().contains("running execution"), replaced.details());
-    assertFalse(replaced.details().contains("force"), replaced.details());
-    assertTrue(replaced.details().contains("Nothing was changed"), replaced.details());
-    assertTrue(replaced.details().contains(newJar.path() + " was deleted"), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(replaced.details()).contains("id=62", "running execution");
+    assertThat(replaced.details()).doesNotContain("force");
+    assertThat(replaced.details()).contains("Nothing was changed", newJar.path() + " was deleted");
   }
 
   @Test
@@ -1047,31 +1026,33 @@ class DynamicJobLoaderServiceTest {
             InvalidJarException.class,
             () -> service.replaceJar(63L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertSame(invalid, thrown);
+    assertThat(thrown).isSameAs(invalid);
     verifyNoInteractions(transactionManager);
     verify(jarUploadService, never()).autoApproveIfEnabled(any());
     verify(pluginRegistryService, never()).unregisterDynamicPlugin(any());
     verify(classLoader, never()).cleanup();
-    assertSame(classLoader, classLoadersOf(service).get(63L), "the plugin must stay loaded");
+    assertThat(classLoadersOf(service).get(63L))
+        .as("the plugin must stay loaded")
+        .isSameAs(classLoader);
     verify(jobDefinitionRepository, never()).save(any());
-    assertEquals(validJarPath, entity.getJarFilePath());
-    assertEquals(validJarChecksum, entity.getJarChecksum());
-    assertEquals("1.0.0", entity.getVersion());
-    assertEquals("APPROVED", entity.getApprovalStatus());
-    assertEquals(LoadResult.LOADED, entity.getLoadStatus(), "the load status is unchanged");
-    assertTrue(Files.exists(Path.of(validJarPath)), "Current JAR must be kept");
+    assertThat(entity.getJarFilePath()).isEqualTo(validJarPath);
+    assertThat(entity.getJarChecksum()).isEqualTo(validJarChecksum);
+    assertThat(entity.getVersion()).isEqualTo("1.0.0");
+    assertThat(entity.getApprovalStatus()).isEqualTo("APPROVED");
+    assertThat(entity.getLoadStatus())
+        .as("the load status is unchanged")
+        .isEqualTo(LoadResult.LOADED);
+    assertThat(Path.of(validJarPath)).as("Current JAR must be kept").exists();
     try (var files = Files.list(tempDir)) {
-      assertEquals(1, files.count(), "No new JAR may be left behind");
+      assertThat(files.count()).as("No new JAR may be left behind").isOne();
     }
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, replaced.outcome());
-    assertTrue(replaced.details().contains("id=63"), replaced.details());
-    assertTrue(replaced.details().contains("Main class not found"), replaced.details());
-    assertTrue(replaced.details().contains("Nothing was changed"), replaced.details());
-    assertTrue(replaced.details().contains("no new JAR was stored"), replaced.details());
-    assertFalse(replaced.details().contains("stays unloaded"), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(replaced.details())
+        .contains("id=63", "Main class not found", "Nothing was changed", "no new JAR was stored");
+    assertThat(replaced.details()).doesNotContain("stays unloaded");
   }
 
   @Test
@@ -1096,26 +1077,24 @@ class DynamicJobLoaderServiceTest {
             DataIntegrityViolationException.class,
             () -> service.replaceJar(65L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertSame(failure, thrown);
+    assertThat(thrown).isSameAs(failure);
     verify(pluginRegistryService).unregisterDynamicPlugin("replace-unload-save-job");
     verify(classLoader).cleanup();
     verifyNoInteractions(transactionManager);
-    assertFalse(Files.exists(newJar.path()), "The stored new JAR must be discarded");
-    assertTrue(Files.exists(Path.of(validJarPath)), "Current JAR must be kept");
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(newJar.path()).as("The stored new JAR must be discarded").doesNotExist();
+    assertThat(Path.of(validJarPath)).as("Current JAR must be kept").exists();
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, replaced.outcome());
-    assertTrue(replaced.details().contains("id=65"), replaced.details());
-    assertTrue(replaced.details().contains("db down"), replaced.details());
-    assertFalse(replaced.details().contains("Nothing was changed"), replaced.details());
-    assertTrue(
-        replaced.details().contains("no longer runnable on this instance"), replaced.details());
-    assertTrue(
-        replaced.details().contains("load status could not be saved as UNLOADED"),
-        replaced.details());
-    assertTrue(replaced.details().contains(validJarPath + " were kept"), replaced.details());
-    assertTrue(replaced.details().contains(newJar.path() + " was deleted"), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(replaced.details()).contains("id=65", "db down");
+    assertThat(replaced.details()).doesNotContain("Nothing was changed");
+    assertThat(replaced.details())
+        .contains(
+            "no longer runnable on this instance",
+            "load status could not be saved as UNLOADED",
+            validJarPath + " were kept",
+            newJar.path() + " was deleted");
   }
 
   @Test
@@ -1145,19 +1124,17 @@ class DynamicJobLoaderServiceTest {
             DataIntegrityViolationException.class,
             () -> service.replaceJar(64L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertSame(failure, thrown);
+    assertThat(thrown).isSameAs(failure);
     verify(transactionManager).rollback(any());
     verify(transactionManager, never()).commit(any());
     verify(jarUploadService, never()).autoApproveIfEnabled(any());
-    assertFalse(Files.exists(newJar.path()), "New JAR must be deleted when the update fails");
-    assertTrue(Files.exists(Path.of(validJarPath)), "Current JAR must be kept");
+    assertThat(newJar.path()).as("New JAR must be deleted when the update fails").doesNotExist();
+    assertThat(Path.of(validJarPath)).as("Current JAR must be kept").exists();
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, replaced.outcome());
-    assertEquals("replace-db-failure-job", replaced.jobName());
-    assertTrue(replaced.details().contains("id=64"), replaced.details());
-    assertTrue(replaced.details().contains("db down"), replaced.details());
-    assertTrue(replaced.details().contains(newJar.path() + " was deleted"), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(replaced.jobName()).isEqualTo("replace-db-failure-job");
+    assertThat(replaced.details()).contains("id=64", "db down", newJar.path() + " was deleted");
   }
 
   @Test
@@ -1191,21 +1168,21 @@ class DynamicJobLoaderServiceTest {
             TransientDataAccessResourceException.class,
             () -> service.replaceJar(66L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertSame(failure, thrown);
+    assertThat(thrown).isSameAs(failure);
     verify(jarUploadService, never()).autoApproveIfEnabled(any());
-    assertTrue(Files.exists(newJar.path()), "The referenced new JAR must be kept");
-    assertFalse(Files.exists(Path.of(validJarPath)), "The unreferenced old JAR must be deleted");
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(newJar.path()).as("The referenced new JAR must be kept").exists();
+    assertThat(Path.of(validJarPath)).as("The unreferenced old JAR must be deleted").doesNotExist();
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, replaced.outcome());
-    assertTrue(replaced.details().contains("id=66"), replaced.details());
-    assertTrue(replaced.details().contains("connection lost during commit"), replaced.details());
-    assertTrue(
-        replaced.details().contains("already references the new JAR " + newJar.path()),
-        replaced.details());
-    assertTrue(replaced.details().contains("JAR deleted: " + validJarPath), replaced.details());
-    assertFalse(replaced.details().contains("was deleted"), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(replaced.details())
+        .contains(
+            "id=66",
+            "connection lost during commit",
+            "already references the new JAR " + newJar.path(),
+            "JAR deleted: " + validJarPath);
+    assertThat(replaced.details()).doesNotContain("was deleted");
   }
 
   @Test
@@ -1234,11 +1211,11 @@ class DynamicJobLoaderServiceTest {
         TransientDataAccessResourceException.class,
         () -> service.replaceJar(68L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertFalse(Files.exists(newJar.path()), "The unreferenced new JAR must be deleted");
-    assertTrue(Files.exists(Path.of(validJarPath)), "The current JAR must be kept");
-    assertTrue(
-        singleReplacedAuditEvent().details().contains(newJar.path() + " was deleted"),
-        "audit must name the deleted new JAR");
+    assertThat(newJar.path()).as("The unreferenced new JAR must be deleted").doesNotExist();
+    assertThat(Path.of(validJarPath)).as("The current JAR must be kept").exists();
+    assertThat(singleReplacedAuditEvent().details())
+        .as("audit must name the deleted new JAR")
+        .contains(newJar.path() + " was deleted");
   }
 
   @Test
@@ -1268,19 +1245,19 @@ class DynamicJobLoaderServiceTest {
             TransientDataAccessResourceException.class,
             () -> service.replaceJar(67L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertSame(failure, thrown);
-    assertTrue(List.of(thrown.getSuppressed()).contains(readFailure));
-    assertTrue(Files.exists(newJar.path()), "The new JAR must be kept when the outcome is unknown");
-    assertTrue(Files.exists(Path.of(validJarPath)), "The current JAR must be kept");
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(thrown).isSameAs(failure);
+    assertThat(List.of(thrown.getSuppressed())).contains(readFailure);
+    assertThat(newJar.path()).as("The new JAR must be kept when the outcome is unknown").exists();
+    assertThat(Path.of(validJarPath)).as("The current JAR must be kept").exists();
+    assertThat(lifecycleLocksOf(service)).isEmpty();
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.FAILURE, replaced.outcome());
-    assertTrue(replaced.details().contains("id=67"), replaced.details());
-    assertTrue(replaced.details().contains("database unreachable"), replaced.details());
-    assertTrue(
-        replaced.details().contains("new JAR " + newJar.path() + " was kept as a possible orphan"),
-        replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.FAILURE);
+    assertThat(replaced.details())
+        .contains(
+            "id=67",
+            "database unreachable",
+            "new JAR " + newJar.path() + " was kept as a possible orphan");
   }
 
   @Test
@@ -1304,12 +1281,11 @@ class DynamicJobLoaderServiceTest {
         assertDoesNotThrow(
             () -> service.replaceJar(65L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertEquals(newJar.path().toString(), result.getJarFilePath());
-    assertTrue(Files.exists(undeletable));
+    assertThat(result.getJarFilePath()).isEqualTo(newJar.path().toString());
+    assertThat(undeletable).exists();
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.SUCCESS, replaced.outcome());
-    assertTrue(replaced.details().contains("orphan"), replaced.details());
-    assertTrue(replaced.details().contains(undeletable.toString()), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+    assertThat(replaced.details()).contains("orphan", undeletable.toString());
   }
 
   @Test
@@ -1328,8 +1304,8 @@ class DynamicJobLoaderServiceTest {
     service.replaceJar(66L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS);
 
     AuditEvent replaced = singleReplacedAuditEvent();
-    assertEquals(AuditEvent.SUCCESS, replaced.outcome());
-    assertTrue(replaced.details().contains("already absent"), replaced.details());
+    assertThat(replaced.outcome()).isEqualTo(AuditEvent.SUCCESS);
+    assertThat(replaced.details()).contains("already absent");
   }
 
   @Test
@@ -1340,7 +1316,7 @@ class DynamicJobLoaderServiceTest {
         NoSuchElementException.class,
         () -> service.replaceJar(999L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
 
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(lifecycleLocksOf(service)).isEmpty();
     verifyNoInteractions(pluginRegistryService, jarUploadService, transactionManager);
   }
 
@@ -1371,7 +1347,7 @@ class DynamicJobLoaderServiceTest {
         .thenAnswer(
             invocation -> {
               storeEntered.countDown();
-              assertTrue(releaseStore.await(5, TimeUnit.SECONDS));
+              assertThat(releaseStore.await(5, TimeUnit.SECONDS)).isTrue();
               return newJar;
             });
 
@@ -1379,18 +1355,18 @@ class DynamicJobLoaderServiceTest {
     try {
       Future<?> replace =
           pool.submit(() -> service.replaceJar(67L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
-      assertTrue(storeEntered.await(5, TimeUnit.SECONDS));
+      assertThat(storeEntered.await(5, TimeUnit.SECONDS)).isTrue();
 
       Future<?> concurrentUnload = pool.submit(() -> service.unloadJob(67L, true));
-      assertFalse(
-          secondUnregisterEntered.await(250, TimeUnit.MILLISECONDS),
-          "Concurrent unload must not enter while replace owns the lifecycle lock");
+      assertThat(secondUnregisterEntered.await(250, TimeUnit.MILLISECONDS))
+          .as("Concurrent unload must not enter while replace owns the lifecycle lock")
+          .isFalse();
 
       releaseStore.countDown();
       replace.get(5, TimeUnit.SECONDS);
       concurrentUnload.get(5, TimeUnit.SECONDS);
-      assertEquals(2, unregisterCalls.get());
-      assertTrue(lifecycleLocksOf(service).isEmpty());
+      assertThat(unregisterCalls.get()).isEqualTo(2);
+      assertThat(lifecycleLocksOf(service)).isEmpty();
     } finally {
       releaseStore.countDown();
       pool.shutdownNow();
@@ -1420,7 +1396,7 @@ class DynamicJobLoaderServiceTest {
 
       LoadResult result = service.reloadJob(11L);
 
-      assertEquals(LoadResult.LOADED, result.status());
+      assertThat(result.status()).isEqualTo(LoadResult.LOADED);
       verify(pluginRegistryService).unregisterDynamicPlugin("test-job");
       verify(pluginRegistryService)
           .registerDynamicPlugin(any(BatchJobPlugin.class));
@@ -1450,7 +1426,7 @@ class DynamicJobLoaderServiceTest {
     doAnswer(
             invocation -> {
               replacementRegisterEntered.countDown();
-              assertTrue(releaseReplacementRegister.await(5, TimeUnit.SECONDS));
+              assertThat(releaseReplacementRegister.await(5, TimeUnit.SECONDS)).isTrue();
               return null;
             })
         .when(pluginRegistryService)
@@ -1459,17 +1435,17 @@ class DynamicJobLoaderServiceTest {
     ExecutorService pool = Executors.newFixedThreadPool(2);
     try {
       Future<?> reload = pool.submit(() -> service.reloadJob(21L));
-      assertTrue(replacementRegisterEntered.await(5, TimeUnit.SECONDS));
+      assertThat(replacementRegisterEntered.await(5, TimeUnit.SECONDS)).isTrue();
 
       Future<?> concurrentUnload = pool.submit(() -> service.unloadJob(21L, true));
-      assertFalse(
-          secondUnregisterEntered.await(250, TimeUnit.MILLISECONDS),
-          "Concurrent unload must not enter while reload owns the lifecycle lock");
+      assertThat(secondUnregisterEntered.await(250, TimeUnit.MILLISECONDS))
+          .as("Concurrent unload must not enter while reload owns the lifecycle lock")
+          .isFalse();
 
       releaseReplacementRegister.countDown();
       reload.get(5, TimeUnit.SECONDS);
       concurrentUnload.get(5, TimeUnit.SECONDS);
-      assertEquals(2, unregisterCalls.get());
+      assertThat(unregisterCalls.get()).isEqualTo(2);
     } finally {
       releaseReplacementRegister.countDown();
       pool.shutdownNow();
@@ -1491,8 +1467,8 @@ class DynamicJobLoaderServiceTest {
     verify(pluginRegistryService, never()).registerDynamicPlugin(any(BatchJobPlugin.class));
     verify(oldLoader, never()).cleanup();
     verify(jobDefinitionRepository, never()).save(entity);
-    assertSame(oldLoader, classLoadersOf(service).get(22L));
-    assertEquals(LoadResult.LOADED, entity.getLoadStatus());
+    assertThat(classLoadersOf(service).get(22L)).isSameAs(oldLoader);
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.LOADED);
   }
 
   @Test
@@ -1516,8 +1492,8 @@ class DynamicJobLoaderServiceTest {
     verify(pluginRegistryService).unregisterDynamicPlugin("test-job");
     verify(pluginRegistryService, never()).registerDynamicPlugin(any(BatchJobPlugin.class));
     verify(jobDefinitionRepository, atLeastOnce()).save(entity);
-    assertTrue(classLoadersOf(service).isEmpty());
-    assertEquals(LoadResult.FAILED, entity.getLoadStatus());
+    assertThat(classLoadersOf(service)).isEmpty();
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
   }
 
   @Test
@@ -1531,13 +1507,13 @@ class DynamicJobLoaderServiceTest {
             (mock, context) ->
                 when(mock.loadClass("com.test.TestPlugin"))
                     .thenAnswer(invocation -> TestBatchJobPlugin.class))) {
-      assertEquals(LoadResult.LOADED, service.loadJob(24L).status());
-      assertEquals(1, mocked.constructed().size());
+      assertThat(service.loadJob(24L).status()).isEqualTo(LoadResult.LOADED);
+      assertThat(mocked.constructed()).hasSize(1);
     }
 
     verify(pluginRegistryService, times(1)).registerDynamicPlugin(any(BatchJobPlugin.class));
-    assertEquals(1, classLoadersOf(service).size());
-    assertEquals(LoadResult.LOADED, entity.getLoadStatus());
+    assertThat(classLoadersOf(service)).hasSize(1);
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.LOADED);
   }
 
   @Test
@@ -1556,8 +1532,8 @@ class DynamicJobLoaderServiceTest {
     }
 
     verify(pluginRegistryService, never()).registerDynamicPlugin(any(BatchJobPlugin.class));
-    assertTrue(classLoadersOf(service).isEmpty());
-    assertEquals(LoadResult.FAILED, entity.getLoadStatus());
+    assertThat(classLoadersOf(service)).isEmpty();
+    assertThat(entity.getLoadStatus()).isEqualTo(LoadResult.FAILED);
   }
 
   // ── loadAllEnabled ────────────────────────────────────────────────────────
@@ -1587,13 +1563,13 @@ class DynamicJobLoaderServiceTest {
 
       Map<String, LoadResult> results = service.loadAllEnabled();
 
-      assertEquals(2, results.size());
-      assertTrue(results.containsKey("already-loaded"));
-      assertEquals(LoadResult.LOADED, results.get("already-loaded").status());
-      assertTrue(results.get("already-loaded").message().contains("Already loaded"));
+      assertThat(results).hasSize(2);
+      assertThat(results).containsKey("already-loaded");
+      assertThat(results.get("already-loaded").status()).isEqualTo(LoadResult.LOADED);
+      assertThat(results.get("already-loaded").message()).contains("Already loaded");
 
-      assertTrue(results.containsKey("test-job"));
-      assertEquals(LoadResult.LOADED, results.get("test-job").status());
+      assertThat(results).containsKey("test-job");
+      assertThat(results.get("test-job").status()).isEqualTo(LoadResult.LOADED);
     }
   }
 
@@ -1620,12 +1596,10 @@ class DynamicJobLoaderServiceTest {
 
       Map<String, LoadResult> results = service.loadAllEnabled();
 
-      assertEquals(2, results.size());
-      assertEquals(LoadResult.LOADED, results.get("test-job").status());
-      assertEquals(LoadResult.FAILED, results.get("bad-job").status());
-      assertTrue(
-          results.get("bad-job").message().contains("JAR file not found"),
-          "Expected 'JAR file not found' but got: " + results.get("bad-job").message());
+      assertThat(results).hasSize(2);
+      assertThat(results.get("test-job").status()).isEqualTo(LoadResult.LOADED);
+      assertThat(results.get("bad-job").status()).isEqualTo(LoadResult.FAILED);
+      assertThat(results.get("bad-job").message()).contains("JAR file not found");
     }
   }
 
@@ -1647,14 +1621,14 @@ class DynamicJobLoaderServiceTest {
                         firstEntered.countDown();
                         await(releaseFirst);
                       }));
-      assertTrue(firstEntered.await(5, TimeUnit.SECONDS));
+      assertThat(firstEntered.await(5, TimeUnit.SECONDS)).isTrue();
       Future<?> second = pool.submit(() -> service.withDefinitionLock(30L, secondEntered::countDown));
 
-      assertFalse(secondEntered.await(200, TimeUnit.MILLISECONDS));
+      assertThat(secondEntered.await(200, TimeUnit.MILLISECONDS)).isFalse();
       releaseFirst.countDown();
       first.get(5, TimeUnit.SECONDS);
       second.get(5, TimeUnit.SECONDS);
-      assertEquals(0, lifecycleLocksOf(service).size());
+      assertThat(lifecycleLocksOf(service).size()).isZero();
     } finally {
       releaseFirst.countDown();
       pool.shutdownNow();
@@ -1686,11 +1660,11 @@ class DynamicJobLoaderServiceTest {
                         await(releaseBoth);
                       }));
 
-      assertTrue(bothEntered.await(5, TimeUnit.SECONDS));
+      assertThat(bothEntered.await(5, TimeUnit.SECONDS)).isTrue();
       releaseBoth.countDown();
       first.get(5, TimeUnit.SECONDS);
       second.get(5, TimeUnit.SECONDS);
-      assertTrue(lifecycleLocksOf(service).isEmpty());
+      assertThat(lifecycleLocksOf(service)).isEmpty();
     } finally {
       releaseBoth.countDown();
       pool.shutdownNow();
@@ -1713,17 +1687,17 @@ class DynamicJobLoaderServiceTest {
                         firstEntered.countDown();
                         await(releaseFirst);
                       }));
-      assertTrue(firstEntered.await(5, TimeUnit.SECONDS));
+      assertThat(firstEntered.await(5, TimeUnit.SECONDS)).isTrue();
       Future<?> second = pool.submit(() -> service.withDefinitionLock(33L, queuedEntered::countDown));
       Future<?> third = pool.submit(() -> service.withDefinitionLock(33L, queuedEntered::countDown));
 
-      assertEquals(1, lifecycleLocksOf(service).size());
+      assertThat(lifecycleLocksOf(service).size()).isOne();
       releaseFirst.countDown();
-      assertTrue(queuedEntered.await(5, TimeUnit.SECONDS));
+      assertThat(queuedEntered.await(5, TimeUnit.SECONDS)).isTrue();
       first.get(5, TimeUnit.SECONDS);
       second.get(5, TimeUnit.SECONDS);
       third.get(5, TimeUnit.SECONDS);
-      assertTrue(lifecycleLocksOf(service).isEmpty());
+      assertThat(lifecycleLocksOf(service)).isEmpty();
     } finally {
       releaseFirst.countDown();
       pool.shutdownNow();
@@ -1732,11 +1706,11 @@ class DynamicJobLoaderServiceTest {
 
   @Test
   void withDefinitionLock_reclaimsHolderAfterFailure() throws Exception {
-    assertThrows(
-        IllegalStateException.class,
-        () -> service.withDefinitionLock(34L, () -> { throw new IllegalStateException("failure"); }));
+    assertThrows(IllegalStateException.class, () -> service.withDefinitionLock(34L, () -> {
+      throw new IllegalStateException("failure");
+    }));
 
-    assertTrue(lifecycleLocksOf(service).isEmpty());
+    assertThat(lifecycleLocksOf(service)).isEmpty();
   }
 
   private static void await(CountDownLatch latch) {
@@ -1801,9 +1775,9 @@ class DynamicJobLoaderServiceTest {
     try {
       // Winner: blocks inside registerDynamicPlugin while holding the per-id lock (under the fix).
       Future<?> winner = pool.submit(() -> service.loadJob(20L));
-      assertTrue(
-          registerEntered.await(5, TimeUnit.SECONDS),
-          "Winning thread never reached registerDynamicPlugin");
+      assertThat(registerEntered.await(5, TimeUnit.SECONDS))
+          .as("Winning thread never reached registerDynamicPlugin")
+          .isTrue();
 
       // Contender: same id. Serialized, it parks on the lock and never reaches the guard again;
       // unserialized, it passes the guard and reaches registerDynamicPlugin a second time.
@@ -1823,10 +1797,11 @@ class DynamicJobLoaderServiceTest {
       winner.get(5, TimeUnit.SECONDS);
       contender.get(5, TimeUnit.SECONDS);
 
-      assertFalse(
-          contenderPassedGuard,
-          "Second concurrent load entered the load body while the first held the lock — "
-              + "loadJob is not serialized per definition id");
+      assertThat(contenderPassedGuard)
+          .as(
+              "Second concurrent load entered the load body while the first held the lock — "
+                  + "loadJob is not serialized per definition id")
+          .isFalse();
       // Serialized: only the winner registers; the contender is rejected by the guard.
       verify(pluginRegistryService, times(1))
         .registerDynamicPlugin(any(BatchJobPlugin.class));

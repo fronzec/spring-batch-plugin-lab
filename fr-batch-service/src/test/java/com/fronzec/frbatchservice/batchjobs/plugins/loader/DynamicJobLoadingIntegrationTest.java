@@ -4,9 +4,7 @@ package com.fronzec.frbatchservice.batchjobs.plugins.loader;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -122,7 +120,8 @@ class DynamicJobLoadingIntegrationTest {
     String classResource = MAIN_CLASS.replace('.', '/') + ".class";
     URL classUrl =
         DynamicJobLoadingIntegrationTest.class.getClassLoader().getResource(classResource);
-    assert classUrl != null : "DynamicTestPlugin.class not found on test classpath — did Maven compile it?";
+    assert classUrl != null
+        : "DynamicTestPlugin.class not found on test classpath — did Maven compile it?";
 
     // Walk up from the .class file to find the test-classes root
     Path classFile = Path.of(classUrl.toURI());
@@ -532,8 +531,9 @@ class DynamicJobLoadingIntegrationTest {
 
     Map<String, String> result = jobsManagerService.syncRunJobWithParams(request);
 
-    assertEquals(ExitStatus.COMPLETED.toString(), result.get("result"),
-        "Dynamic plugin job should complete successfully");
+    assertThat(result)
+        .as("Dynamic plugin job should complete successfully")
+        .containsEntry("result", ExitStatus.COMPLETED.toString());
 
     // The audit listener attached at registration is the single writer: exactly one finished row.
     JobExecution execution = jobRepository.getLastJobExecution(JOB_NAME, identifyingParams("1"));
@@ -585,9 +585,10 @@ class DynamicJobLoadingIntegrationTest {
             .andReturn();
 
     String body = mvcResult.getResponse().getContentAsString();
-    assertThat(body).contains("\"job_name\":\"" + JOB_NAME + "\"");
-    assertThat(body).contains("\"status\":\"" + LoadResult.LOADED + "\"");
-    assertThat(body).contains("\"message\":\"Successfully loaded\"");
+    assertThat(body)
+            .contains("\"job_name\":\"" + JOB_NAME + "\"")
+            .contains("\"status\":\"" + LoadResult.LOADED + "\"")
+            .contains("\"message\":\"Successfully loaded\"");
   }
 
   /* ── 15. Auto-load re-instantiates definitions with stale LOADED status ── */
