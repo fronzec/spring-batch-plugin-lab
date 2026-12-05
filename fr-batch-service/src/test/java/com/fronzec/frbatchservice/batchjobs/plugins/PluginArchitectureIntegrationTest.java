@@ -13,11 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fronzec.api.BatchJobPlugin;
 import com.fronzec.frbatchservice.batchjobs.JobsManagerService;
-import com.fronzec.frbatchservice.batchjobs.plugins.repository.JobDefinitionRepository;
-import com.fronzec.frbatchservice.batchjobs.plugins.repository.JobExecutionAuditRepository;
 import com.fronzec.frbatchservice.batchjobs.dispatchedgroups.DispatchStatus;
 import com.fronzec.frbatchservice.batchjobs.dispatchedgroups.DispatchedGroupEntity;
 import com.fronzec.frbatchservice.batchjobs.dispatchedgroups.DispatchedGroupEntityRepository;
+import com.fronzec.frbatchservice.batchjobs.plugins.repository.JobDefinitionRepository;
+import com.fronzec.frbatchservice.batchjobs.plugins.repository.JobExecutionAuditRepository;
 import com.fronzec.frbatchservice.personv2.PersonV2Repository;
 import com.fronzec.frbatchservice.personv2.PersonsV2Entity;
 import com.fronzec.frbatchservice.restclients.ApiClient;

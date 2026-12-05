@@ -6,7 +6,6 @@ import com.fronzec.frbatchservice.batchjobs.plugins.listener.JobExecutionAuditLi
 import com.fronzec.frbatchservice.batchjobs.plugins.repository.JobDefinitionRepository;
 import jakarta.annotation.PostConstruct;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
