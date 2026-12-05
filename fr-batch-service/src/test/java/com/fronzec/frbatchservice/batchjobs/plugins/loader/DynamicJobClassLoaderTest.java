@@ -6,22 +6,27 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.*;
 import java.net.URL;
 import java.nio.file.*;
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.jar.*;
 import javax.tools.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 class DynamicJobClassLoaderTest {
 
-    private Path tempDir;
+    @TempDir
+    Path tempDir;
+
     private Path jar1Path;
     private Path jar2Path;
     private ClassLoader parent;
 
+    /** Loaders opened by a test; closed after it so that {@code @TempDir} can delete their JARs. */
+    private final List<DynamicJobClassLoader> loaders = new ArrayList<>();
+
     @BeforeEach
     void setUp() throws Exception {
-        tempDir = Files.createTempDirectory("classloader-test-");
         parent = getClass().getClassLoader();
 
         // v1: "say" returns "v1"
@@ -40,28 +45,22 @@ class DynamicJobClassLoaderTest {
     }
 
     @AfterEach
-    void tearDown() {
-        if (tempDir != null) {
-            try (var walk = Files.walk(tempDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException ignored) {
-                        // best-effort cleanup
-                    }
-                });
-            } catch (IOException ignored) {
-                // best-effort cleanup
-            }
-        }
+    void closeLoaders() {
+        loaders.forEach(DynamicJobClassLoader::cleanup);
+    }
+
+    private DynamicJobClassLoader newLoader(Path jar, String jobName) throws IOException {
+        DynamicJobClassLoader loader =
+                new DynamicJobClassLoader(new URL[] {jar.toUri().toURL()}, parent, jobName);
+        loaders.add(loader);
+        return loader;
     }
 
     // ── Shared package delegation ────────────────────────────────────────────
 
     @Test
     void sharedPackages_delegateSpringToParent() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         Class<?> loaded = loader.loadClass("org.springframework.batch.core.job.Job");
         assertSame(
@@ -70,8 +69,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void sharedPackages_delegateSlf4jToParent() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         Class<?> loaded = loader.loadClass("org.slf4j.Logger");
         assertSame(org.slf4j.Logger.class, loaded, "SLF4J class should come from parent");
@@ -79,8 +77,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void sharedPackages_delegateJakartaToParent() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         Class<?> loaded = loader.loadClass("jakarta.annotation.PostConstruct");
         assertSame(jakarta.annotation.PostConstruct.class, loaded, "Jakarta class should come from parent");
@@ -88,8 +85,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void sharedPackages_delegateApiToParent() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         Class<?> loaded = loader.loadClass("com.fronzec.api.BatchJobPlugin");
         assertSame(com.fronzec.api.BatchJobPlugin.class, loaded, "API class should come from parent");
@@ -99,8 +95,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void jarClass_loadedFromJarFirst() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         Class<?> pluginClass = loader.loadClass("com.test.MyPlugin");
         assertNotNull(pluginClass);
@@ -112,10 +107,8 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void classloaderIsolation_sameClassNameDifferentJars_yieldDifferentClasses() throws Exception {
-        DynamicJobClassLoader loader1 =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "job1");
-        DynamicJobClassLoader loader2 =
-                new DynamicJobClassLoader(new URL[] {jar2Path.toUri().toURL()}, parent, "job2");
+        DynamicJobClassLoader loader1 = newLoader(jar1Path, "job1");
+        DynamicJobClassLoader loader2 = newLoader(jar2Path, "job2");
 
         Class<?> class1 = loader1.loadClass("com.test.MyPlugin");
         Class<?> class2 = loader2.loadClass("com.test.MyPlugin");
@@ -136,8 +129,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void nonSharedClass_notInJar_fallsBackToParent() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         // java.util.ArrayList is not in shared packages, not in JAR → parent fallback
         Class<?> listClass = loader.loadClass("java.util.ArrayList");
@@ -146,8 +138,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void unknownClass_notInJar_notInParent_throwsClassNotFoundException() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         assertThrows(
                 ClassNotFoundException.class,
@@ -159,8 +150,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void cleanup_closesClassLoader() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         loader.cleanup();
 
@@ -173,8 +163,7 @@ class DynamicJobClassLoaderTest {
 
     @Test
     void cleanup_isIdempotent() throws Exception {
-        DynamicJobClassLoader loader =
-                new DynamicJobClassLoader(new URL[] {jar1Path.toUri().toURL()}, parent, "test-job");
+        DynamicJobClassLoader loader = newLoader(jar1Path, "test-job");
 
         loader.cleanup();
         // Second cleanup should not throw

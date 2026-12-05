@@ -33,10 +33,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.job.Job;
@@ -87,7 +87,9 @@ class DynamicJobLoaderServiceTest {
     @InjectMocks
     private DynamicJobLoaderService service;
 
-    private Path tempDir;
+    @TempDir
+    Path tempDir;
+
     private String validJarPath;
     private String validJarChecksum;
 
@@ -95,29 +97,11 @@ class DynamicJobLoaderServiceTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        tempDir = Files.createTempDirectory("loader-service-test-");
         // Create a real (empty) file so JAR existence validation passes
         Path jarFile = tempDir.resolve("test-plugin.jar");
         Files.createFile(jarFile);
         validJarPath = jarFile.toString();
         validJarChecksum = ChecksumUtil.computeSha256(jarFile);
-    }
-
-    @AfterEach
-    void tearDown() {
-        if (tempDir != null) {
-            try (var walk = Files.walk(tempDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException ignored) {
-                        // best-effort cleanup
-                    }
-                });
-            } catch (IOException ignored) {
-                // best-effort cleanup
-            }
-        }
     }
 
     // ── Helper: entity stub ───────────────────────────────────────────────────
