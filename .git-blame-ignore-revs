@@ -1,0 +1,5 @@
+# Commits that only reformat code; git blame skips them.
+# Enable locally with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(fr-batch-service): reformat Java sources with Palantir Java Format (#143)
+4c744b212bb505a46e71bdd12e01371282525425

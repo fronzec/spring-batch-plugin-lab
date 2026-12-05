@@ -15,9 +15,8 @@
     <description>Demo project for Spring Boot</description>
     <properties>
         <java.version>21</java.version>
-        <!-- By default just re-write code with prettier -->
-        <plugin.prettier.goal>write</plugin.prettier.goal>
         <spotless.version>2.43.0</spotless.version>
+        <palantir-java-format.version>2.103.0</palantir-java-format.version>
 
 
     </properties>
@@ -175,64 +174,14 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- prettier configuration -->
-            <!-- commented to disable plugin and keep as reference
-            <plugin>
-                <groupId>com.hubspot.maven.plugins</groupId>
-                <artifactId>prettier-maven-plugin</artifactId>
-                <!- Find the latest version at https://github.com/HubSpot/prettier-maven-plugin/releases ->
-                <version>0.22</version>
-                <configuration>
-                    <!- Find the latest version at https://github.com/jhipster/prettier-java/releases ->
-                    <!- Configs https://github.com/HubSpot/prettier-maven-plugin?tab=readme-ov-file#configuration ->
-                    <prettierJavaVersion>2.6.0</prettierJavaVersion>
-                    <printWidth>140</printWidth>
-                    <tabWidth>2</tabWidth>
-                    <useTabs>false</useTabs>
-                    <ignoreConfigFile>true</ignoreConfigFile>
-                    <ignoreEditorConfig>true</ignoreEditorConfig>
-                    <!- Use <inputGlobs> to override the default input patterns ->
-                    <inputGlobs>
-                        <!- These are the default patterns, you can omit <inputGlobs> entirely unless you want to override them ->
-                        <inputGlob>src/main/java/**/*.java</inputGlob>
-                        <inputGlob>src/test/java/**/*.java</inputGlob>
-                    </inputGlobs>
-                </configuration>
-                <executions>
-                    <execution>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>${plugin.prettier.goal}</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            -->
-            <!-- spotify formatter configuration https://github.com/spotify/fmt-maven-plugin -->
-            <!-- commented to disable plugin and keep as reference
-            <plugin>
-
-                <groupId>com.spotify.fmt</groupId>
-                <artifactId>fmt-maven-plugin</artifactId>
-                <version>2.23</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>format</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            -->
-            <!-- spotless configuration -->
+            <!-- Java formatting: Palantir Java Format (120 columns) through Spotless.
+                 Run `./mvnw spotless:apply` to format; `spotless:check` fails the build on unformatted code. -->
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>
                 <version>${spotless.version}</version>
-                <!-- disabled temporarily dec 2024
                 <executions>
                     <execution>
-                         Runs in compile phase to fail fast in case of formatting issues.
                         <id>spotless-check</id>
                         <phase>compile</phase>
                         <goals>
@@ -240,62 +189,17 @@
                         </goals>
                     </execution>
                 </executions>
-                -->
                 <configuration>
-
-                    <!-- optional: limit format enforcement to just the files changed by this feature branch -->
-                    <ratchetFrom>origin/main</ratchetFrom>
-                    <formats>
-                        <!-- you can define as many formats as you want, each is independent -->
-                        <format>
-                            <!-- define the files to apply to -->
-                            <includes>
-                                <include>.gitattributes</include>
-                                <include>.gitignore</include>
-                            </includes>
-                            <!-- define the steps to apply to those files -->
-                            <trimTrailingWhitespace/>
-                            <endWithNewline/>
-                            <indent>
-                                <tabs>true</tabs>
-                                <spacesPerTab>2</spacesPerTab>
-                            </indent>
-                        </format>
-                    </formats>
-                    <!-- define a language-specific format  https://github.com/diffplug/spotless/tree/main/plugin-maven -->
                     <java>
-                        <!-- no need to specify files, inferred automatically, but you can if you want -->
-                        <!-- These are the defaults, you can override if you want -->
                         <includes>
                             <include>src/main/java/**/*.java</include>
                             <include>src/test/java/**/*.java</include>
                         </includes>
-
-                        <removeUnusedImports>
-                            <engine>google-java-format
-                            </engine>    <!-- optional. Defaults to `google-java-format`. Can be switched to `cleanthat-javaparser-unnecessaryimport` (e.g. to process JDK17 source files with a JDK8+ Runtime) -->
-                        </removeUnusedImports>
-                        <importOrder>  <!-- or a custom ordering -->
-                            <wildcardsLast>false</wildcardsLast> <!-- Optional, default false. Sort wildcard import after specific imports -->
-                            <order>java|javax,org,com,com.diffplug,,\#com.diffplug,\#</order>  <!-- or use <file>${project.basedir}/eclipse.importorder</file> -->
-                            <!-- you can use an empty string for all the imports you didn't specify explicitly, '|' to join group without blank line, and '\#` prefix for static imports. -->
-                            <semanticSort>false</semanticSort> <!-- Optional, default false. Sort by package, then class, then member (for static imports). Splitting is based on common conventions (packages are lower case, classes start with upper case). Use <treatAsPackage> and <treatAsClass> for exceptions. -->
-                        </importOrder>
-                        <!-- apply a specific flavor of google-java-format and reflow long strings -->
-                        <googleJavaFormat>
-                            <version>1.22.0
-                            </version>     <!-- https://github.com/google/google-java-format/releases optional, 1.8 is the minimum supported version for Java 11-->
-                            <style>AOSP</style>                       <!-- GOOGLE or AOSP (optional) -->
-                            <reflowLongStrings>true</reflowLongStrings> <!-- optional -->
-                            <formatJavadoc>false</formatJavadoc>        <!-- optional -->
-                        </googleJavaFormat>
-
-                        <!-- make sure every file has the following copyright header.
-                          optionally, Spotless can set copyright years by digging
-                          through git history (see "license" section below) -->
-                        <licenseHeader>
-                            <content>/* $YEAR */</content>  <!-- or <file>${project.basedir}/license-header</file> -->
-                        </licenseHeader>
+                        <palantirJavaFormat>
+                            <version>${palantir-java-format.version}</version>
+                            <style>PALANTIR</style>
+                            <formatJavadoc>false</formatJavadoc>
+                        </palantirJavaFormat>
                     </java>
                 </configuration>
             </plugin>
