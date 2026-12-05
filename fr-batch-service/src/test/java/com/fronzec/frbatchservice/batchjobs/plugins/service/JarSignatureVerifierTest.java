@@ -3,64 +3,28 @@ package com.fronzec.frbatchservice.batchjobs.plugins.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.io.FileOutputStream;
+import com.fronzec.frbatchservice.batchjobs.plugins.testsupport.TestJars;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
-import java.util.jar.Attributes;
-import java.util.jar.JarOutputStream;
-import java.util.jar.Manifest;
-import java.util.zip.ZipEntry;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Verifies JAR signature detection and mode-based behaviour of {@link JarSignatureVerifier}. */
 @DisplayName("JarSignatureVerifier")
 class JarSignatureVerifierTest {
 
-    private Path tempDir;
-
-    @BeforeEach
-    void setUp() throws Exception {
-        tempDir = Files.createTempDirectory("jar-signature-verifier-test-");
-    }
-
-    @AfterEach
-    void tearDown() {
-        if (tempDir != null) {
-            try (var walk = Files.walk(tempDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException ignored) {
-                        // best-effort cleanup
-                    }
-                });
-            } catch (IOException ignored) {
-                // best-effort cleanup
-            }
-        }
-    }
+    @TempDir
+    Path tempDir;
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
     /** Creates a minimal unsigned JAR containing a single text entry. */
     private Path createUnsignedJar(String jarName, String entryName, byte[] entryContent) throws IOException {
-        Path jar = tempDir.resolve(jarName);
-
-        Manifest manifest = new Manifest();
-        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-
-        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(jar.toFile()), manifest)) {
-            jos.putNextEntry(new ZipEntry(entryName));
-            jos.write(entryContent);
-            jos.closeEntry();
-        }
-        return jar;
+        return TestJars.writeJar(tempDir.resolve(jarName), Map.entry(entryName, entryContent));
     }
 
     // ── Unsigned JAR ───────────────────────────────────────────────────────────
@@ -133,13 +97,7 @@ class JarSignatureVerifierTest {
     @Test
     @DisplayName("JAR with only manifest is treated as unsigned")
     void manifestOnlyJarIsUnsigned() throws Exception {
-        Path jar = tempDir.resolve("manifest-only.jar");
-        Manifest manifest = new Manifest();
-        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-
-        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(jar.toFile()), manifest)) {
-            // no entries — only manifest
-        }
+        Path jar = TestJars.writeJar(tempDir.resolve("manifest-only.jar"));
 
         var verifier = new JarSignatureVerifier("permissive");
         SignatureResult result = verifier.verify(jar);
@@ -203,20 +161,11 @@ class JarSignatureVerifierTest {
     @Test
     @DisplayName("unsigned JAR with multiple entries")
     void unsignedJarWithMultipleEntries() throws Exception {
-        Path jar = tempDir.resolve("multi.jar");
-        Manifest manifest = new Manifest();
-        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-
-        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(jar.toFile()), manifest)) {
-            jos.putNextEntry(new ZipEntry("META-INF/"));
-            jos.closeEntry();
-            jos.putNextEntry(new ZipEntry("com/example/A.class"));
-            jos.write(new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE});
-            jos.closeEntry();
-            jos.putNextEntry(new ZipEntry("plugin.properties"));
-            jos.write("key=value".getBytes());
-            jos.closeEntry();
-        }
+        Path jar = TestJars.writeJar(
+                tempDir.resolve("multi.jar"),
+                Map.entry("META-INF/", new byte[0]),
+                Map.entry("com/example/A.class", new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE}),
+                Map.entry("plugin.properties", "key=value".getBytes()));
 
         var verifier = new JarSignatureVerifier("permissive");
         SignatureResult result = verifier.verify(jar);

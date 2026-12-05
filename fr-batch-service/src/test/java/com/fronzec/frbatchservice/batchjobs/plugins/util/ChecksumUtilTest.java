@@ -3,43 +3,25 @@ package com.fronzec.frbatchservice.batchjobs.plugins.util;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Verifies SHA-256 computation consistency for {@link ChecksumUtil}. */
 class ChecksumUtilTest {
 
-    private Path tempDir;
+    @TempDir
+    Path tempDir;
+
     private Path sampleFile;
 
     @BeforeEach
     void setUp() throws Exception {
-        tempDir = Files.createTempDirectory("checksum-util-test-");
         sampleFile = tempDir.resolve("sample.txt");
         Files.writeString(sampleFile, "Hello, Spring Batch plugins!", StandardCharsets.UTF_8);
-    }
-
-    @AfterEach
-    void tearDown() {
-        if (tempDir != null) {
-            try (var walk = Files.walk(tempDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException ignored) {
-                        // best-effort
-                    }
-                });
-            } catch (IOException ignored) {
-                // best-effort
-            }
-        }
     }
 
     // ── File overload ─────────────────────────────────────────────────────────

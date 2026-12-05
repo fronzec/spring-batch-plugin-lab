@@ -28,12 +28,12 @@ import java.nio.file.*;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.JobExecution;
@@ -88,7 +88,9 @@ class DynamicJobLoadingIntegrationTest {
 
     /* ── Static state (shared across @BeforeAll / @AfterAll / ordered tests) ── */
 
-    private static Path tempDir;
+    @TempDir
+    static Path tempDir;
+
     private static Path testJarPath;
     private static Path replacementJarPath;
     static Long definitionId;
@@ -125,7 +127,6 @@ class DynamicJobLoadingIntegrationTest {
 
     @BeforeAll
     void createTestJar() throws Exception {
-        tempDir = Files.createTempDirectory("dyn-load-test-");
         testJarPath = tempDir.resolve(JAR_FILENAME);
         replacementJarPath = tempDir.resolve(REPLACEMENT_JAR_FILENAME);
 
@@ -193,19 +194,6 @@ class DynamicJobLoadingIntegrationTest {
             }
         } catch (Exception ignored) {
             // best-effort cleanup
-        }
-        if (tempDir != null) {
-            try (var walk = Files.walk(tempDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException ignored) {
-                        // best-effort cleanup
-                    }
-                });
-            } catch (IOException ignored) {
-                // best-effort cleanup
-            }
         }
         // Clean up uploaded and replacement JARs in the plugin storage directory
         Path jarDir = Path.of("./target/test-plugins/jars/");
