@@ -39,8 +39,9 @@ requires it.
   changing existing applied migrations.
 - Do not commit credentials, tokens, local environment files, generated build output, or plugin
   JARs.
-- Keep backend formatting compatible with the Maven formatting plugins and UI formatting consistent
-  with existing Svelte/TypeScript code.
+- Format `fr-batch-service` Java code with `./mvnw spotless:apply` (Palantir Java Format, 120
+  columns). `./mvnw verify` fails on unformatted code. Keep UI formatting consistent with existing
+  Svelte/TypeScript code.
 - Update `RUNNING_LOCALLY.md` or module README files when setup, ports, API behavior, or
   plugin-loading workflows change.
 
