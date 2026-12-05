@@ -39,8 +39,7 @@ public class HarvestJobParametersValidator implements JobParametersValidator {
         try {
             LocalDate.parse(date.trim());
         } catch (DateTimeParseException e) {
-            throw new InvalidJobParametersException(
-                    "DATE must be a valid date in yyyy-MM-dd format, got: " + date);
+            throw new InvalidJobParametersException("DATE must be a valid date in yyyy-MM-dd format, got: " + date);
         }
     }
 }

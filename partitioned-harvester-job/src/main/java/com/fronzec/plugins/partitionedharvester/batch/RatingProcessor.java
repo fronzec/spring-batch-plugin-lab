@@ -36,11 +36,6 @@ public class RatingProcessor implements ItemProcessor<UsageRecord, BillingCharge
     @Override
     public BillingCharge process(UsageRecord item) {
         long cost = Math.multiplyExact(item.units(), item.rateMinor());
-        return new BillingCharge(
-                item.id(),
-                item.subscriberId(),
-                item.units(),
-                item.rateMinor(),
-                cost);
+        return new BillingCharge(item.id(), item.subscriberId(), item.units(), item.rateMinor(), cost);
     }
 }

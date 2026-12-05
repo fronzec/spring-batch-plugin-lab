@@ -25,23 +25,21 @@ class HarvestRowMapperTest {
         ds.setPassword("");
         jdbc = new JdbcTemplate(ds);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS harvest_source ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " payload VARCHAR(2048) NOT NULL,"
-                        + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
-                        + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS harvest_source ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " payload VARCHAR(2048) NOT NULL,"
+                + " poison_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " transient_fail_until_attempt INT NOT NULL DEFAULT 0,"
+                + " abort_flag BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
     }
 
     @Test
     void mapsNormalRow() {
-        jdbc.update(
-                "INSERT INTO harvest_source (id, payload, poison_flag, transient_fail_until_attempt,"
-                        + " abort_flag, processed) VALUES (1, '{\"key\":\"value\"}', FALSE, 2, FALSE, FALSE)");
+        jdbc.update("INSERT INTO harvest_source (id, payload, poison_flag, transient_fail_until_attempt,"
+                + " abort_flag, processed) VALUES (1, '{\"key\":\"value\"}', FALSE, 2, FALSE, FALSE)");
 
         HarvestRow row = jdbc.queryForObject(
                 "SELECT id, payload, poison_flag, transient_fail_until_attempt, abort_flag"
@@ -58,9 +56,8 @@ class HarvestRowMapperTest {
 
     @Test
     void mapsPoisonRow() {
-        jdbc.update(
-                "INSERT INTO harvest_source (id, payload, poison_flag, transient_fail_until_attempt,"
-                        + " abort_flag, processed) VALUES (2, 'bad-payload', TRUE, 0, FALSE, FALSE)");
+        jdbc.update("INSERT INTO harvest_source (id, payload, poison_flag, transient_fail_until_attempt,"
+                + " abort_flag, processed) VALUES (2, 'bad-payload', TRUE, 0, FALSE, FALSE)");
 
         HarvestRow row = jdbc.queryForObject(
                 "SELECT id, payload, poison_flag, transient_fail_until_attempt, abort_flag"
@@ -74,9 +71,8 @@ class HarvestRowMapperTest {
 
     @Test
     void mapsAbortRow() {
-        jdbc.update(
-                "INSERT INTO harvest_source (id, payload, poison_flag, transient_fail_until_attempt,"
-                        + " abort_flag, processed) VALUES (3, 'abort-payload', FALSE, 0, TRUE, FALSE)");
+        jdbc.update("INSERT INTO harvest_source (id, payload, poison_flag, transient_fail_until_attempt,"
+                + " abort_flag, processed) VALUES (3, 'abort-payload', FALSE, 0, TRUE, FALSE)");
 
         HarvestRow row = jdbc.queryForObject(
                 "SELECT id, payload, poison_flag, transient_fail_until_attempt, abort_flag"

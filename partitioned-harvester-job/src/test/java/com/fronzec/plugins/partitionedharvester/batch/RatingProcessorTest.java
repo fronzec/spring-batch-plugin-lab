@@ -49,8 +49,7 @@ class RatingProcessorTest {
     void process_overflow_throwsArithmeticException() {
         UsageRecord record = new UsageRecord(99L, 999L, Long.MAX_VALUE, 2L);
 
-        assertThatThrownBy(() -> processor.process(record))
-                .isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> processor.process(record)).isInstanceOf(ArithmeticException.class);
     }
 
     // ── BillingCharge field mapping ───────────────────────────────────────────

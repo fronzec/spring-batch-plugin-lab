@@ -59,8 +59,7 @@ class HmacTokenServiceTest {
     @Test
     void sign_differentSecret_producesDifferentSignature() {
         String token1 = HmacTokenService.sign(TICKET_ID, TICKET_CODE, SECRET);
-        String token2 =
-            HmacTokenService.sign(TICKET_ID, TICKET_CODE, "a-different-wrong-secret-32+bytes-xx!");
+        String token2 = HmacTokenService.sign(TICKET_ID, TICKET_CODE, "a-different-wrong-secret-32+bytes-xx!");
 
         // Left part is identical (same ticketId + ticketCode), but signature differs
         int dot1 = token1.lastIndexOf('.');
@@ -80,13 +79,13 @@ class HmacTokenServiceTest {
     @Test
     void sign_rejectsBlankSecret() {
         assertThatThrownBy(() -> HmacTokenService.sign(TICKET_ID, TICKET_CODE, "   "))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void sign_rejectsSecretShorterThan32Bytes() {
         assertThatThrownBy(() -> HmacTokenService.sign(TICKET_ID, TICKET_CODE, "too-short"))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

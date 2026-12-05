@@ -32,29 +32,30 @@ class PartitionedHarvesterReaderTest {
     void setUp() {
         dataSource = new JdbcDataSource();
         // Unique DB per test run; DB_CLOSE_DELAY=-1 keeps it alive across threads
-        dataSource.setURL(
-                "jdbc:h2:mem:reader-test-"
-                        + System.nanoTime()
-                        + ";DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER=TRUE");
+        dataSource.setURL("jdbc:h2:mem:reader-test-"
+                + System.nanoTime()
+                + ";DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER=TRUE");
         dataSource.setUser("sa");
         dataSource.setPassword("");
         jdbc = new JdbcTemplate(dataSource);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS usage_record ("
-                        + " id BIGINT PRIMARY KEY,"
-                        + " subscriber_id BIGINT NOT NULL,"
-                        + " units BIGINT NOT NULL,"
-                        + " rate BIGINT NOT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS usage_record ("
+                + " id BIGINT PRIMARY KEY,"
+                + " subscriber_id BIGINT NOT NULL,"
+                + " units BIGINT NOT NULL,"
+                + " rate BIGINT NOT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
     }
 
     private void insertRow(long id, long subscriberId, long units, long rate) {
         jdbc.update(
                 "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?, ?, ?, ?)",
-                id, subscriberId, units, rate);
+                id,
+                subscriberId,
+                units,
+                rate);
     }
 
     private StepExecution stepExecution(long minId, long maxId, String stepName) {
@@ -138,8 +139,7 @@ class PartitionedHarvesterReaderTest {
         reader.afterStep(stepExecution(1L, 1L, "usageWorkerStep:partition0"));
 
         // After cleanup, read() must throw NullPointerException (no delegate)
-        assertThatThrownBy(reader::read)
-                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(reader::read).isInstanceOf(NullPointerException.class);
     }
 
     // ── WU-06-D: thread isolation — two threads read disjoint ranges ──────────

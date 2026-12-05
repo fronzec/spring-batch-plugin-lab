@@ -28,26 +28,23 @@ class UsageRecordRowMapperTest {
         ds.setPassword("");
         jdbc = new JdbcTemplate(ds);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS usage_record ("
-                        + "id            BIGINT    PRIMARY KEY AUTO_INCREMENT,"
-                        + "subscriber_id BIGINT    NOT NULL,"
-                        + "units         BIGINT    NOT NULL,"
-                        + "rate          BIGINT    NOT NULL,"
-                        + "recorded_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + "created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS usage_record ("
+                + "id            BIGINT    PRIMARY KEY AUTO_INCREMENT,"
+                + "subscriber_id BIGINT    NOT NULL,"
+                + "units         BIGINT    NOT NULL,"
+                + "rate          BIGINT    NOT NULL,"
+                + "recorded_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + "created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
     }
 
     /** All fields from a standard row map correctly to {@link UsageRecord}. */
     @Test
     void mapsAllFields() {
-        jdbc.update(
-                "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (1, 100, 10, 5)");
+        jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (1, 100, 10, 5)");
 
-        UsageRecord row = jdbc.queryForObject(
-                "SELECT id, subscriber_id, units, rate FROM usage_record WHERE id = 1",
-                mapper);
+        UsageRecord row =
+                jdbc.queryForObject("SELECT id, subscriber_id, units, rate FROM usage_record WHERE id = 1", mapper);
 
         assertThat(row).isNotNull();
         assertThat(row.id()).isEqualTo(1L);
@@ -59,12 +56,10 @@ class UsageRecordRowMapperTest {
     /** Column names are mapped by name (not positional) so order does not matter. */
     @Test
     void mapsColumnByName() {
-        jdbc.update(
-                "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (2, 999, 20, 3)");
+        jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (2, 999, 20, 3)");
 
-        UsageRecord row = jdbc.queryForObject(
-                "SELECT rate, units, subscriber_id, id FROM usage_record WHERE id = 2",
-                mapper);
+        UsageRecord row =
+                jdbc.queryForObject("SELECT rate, units, subscriber_id, id FROM usage_record WHERE id = 2", mapper);
 
         assertThat(row).isNotNull();
         assertThat(row.id()).isEqualTo(2L);
@@ -80,11 +75,11 @@ class UsageRecordRowMapperTest {
         long largeRate = 999_999L;
         jdbc.update(
                 "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (3, 42, ?, ?)",
-                largeUnits, largeRate);
+                largeUnits,
+                largeRate);
 
-        UsageRecord row = jdbc.queryForObject(
-                "SELECT id, subscriber_id, units, rate FROM usage_record WHERE id = 3",
-                mapper);
+        UsageRecord row =
+                jdbc.queryForObject("SELECT id, subscriber_id, units, rate FROM usage_record WHERE id = 3", mapper);
 
         assertThat(row).isNotNull();
         assertThat(row.units()).isEqualTo(largeUnits);

@@ -36,14 +36,12 @@ public class BundlePersistTasklet implements Tasklet {
 
     private static final Logger log = LoggerFactory.getLogger(BundlePersistTasklet.class);
 
-    private static final String DELETE_SQL =
-            "DELETE FROM generated_bundles WHERE event_id = ?";
+    private static final String DELETE_SQL = "DELETE FROM generated_bundles WHERE event_id = ?";
 
-    private static final String INSERT_SQL =
-            "INSERT INTO generated_bundles"
-                    + " (event_id, storage_type, storage_path, checksum_sha256,"
-                    + "  file_size_bytes, ticket_count, status)"
-                    + " VALUES (?, ?, ?, ?, ?, ?, 'COMPLETED')";
+    private static final String INSERT_SQL = "INSERT INTO generated_bundles"
+            + " (event_id, storage_type, storage_path, checksum_sha256,"
+            + "  file_size_bytes, ticket_count, status)"
+            + " VALUES (?, ?, ?, ?, ?, ?, 'COMPLETED')";
 
     private final BundleParamsHolder holder;
     private final JdbcTemplate jdbc;
@@ -60,11 +58,11 @@ public class BundlePersistTasklet implements Tasklet {
     }
 
     @Override
-    public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext)
-            throws Exception {
+    public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) throws Exception {
 
         // Read handoff keys from the JOB ExecutionContext (written by BundleStepListener).
-        var jobCtx = chunkContext.getStepContext()
+        var jobCtx = chunkContext
+                .getStepContext()
                 .getStepExecution()
                 .getJobExecution()
                 .getExecutionContext();
@@ -85,9 +83,8 @@ public class BundlePersistTasklet implements Tasklet {
         // HANDOFF GUARD: a non-zero ticket count without a temp path is a handoff failure —
         // step 1 wrote tickets but the ZIP path was never propagated to the job context.
         if (tempPath == null || tempPath.isBlank()) {
-            throw new IllegalStateException(
-                    "Missing job context key '" + BundleStepListener.CTX_TEMP_PATH
-                            + "' for non-empty bundle (ticket_count=" + ticketCount + ")");
+            throw new IllegalStateException("Missing job context key '" + BundleStepListener.CTX_TEMP_PATH
+                    + "' for non-empty bundle (ticket_count=" + ticketCount + ")");
         }
 
         Path tempZip = Path.of(tempPath);
@@ -101,15 +98,20 @@ public class BundlePersistTasklet implements Tasklet {
             String uploadKey = "bundles/event-" + eventId + ".zip";
             StoredFile stored = storage.write(uploadKey, zipBytes);
 
-            log.info("Uploaded bundle for event_id={} -> {} ({} bytes, sha256={})",
-                    eventId, stored.path(), stored.sizeBytes(), stored.checksum());
+            log.info(
+                    "Uploaded bundle for event_id={} -> {} ({} bytes, sha256={})",
+                    eventId,
+                    stored.path(),
+                    stored.sizeBytes(),
+                    stored.checksum());
 
             // UPSERT: DELETE then INSERT (portable; no MERGE / ON DUPLICATE KEY).
             // Both statements run within the tasklet's chunk transaction — the DELETE is
             // rolled back if the INSERT fails, leaving no partial state.
             jdbc.update(DELETE_SQL, eventId);
 
-            int inserted = jdbc.update(INSERT_SQL,
+            int inserted = jdbc.update(
+                    INSERT_SQL,
                     eventId,
                     stored.storageType(),
                     stored.path(),
@@ -119,12 +121,13 @@ public class BundlePersistTasklet implements Tasklet {
 
             if (inserted != 1) {
                 throw new IllegalStateException(
-                        "Expected 1 generated_bundles insert for event_id=" + eventId
-                                + " but affected " + inserted);
+                        "Expected 1 generated_bundles insert for event_id=" + eventId + " but affected " + inserted);
             }
 
-            log.info("Recorded generated_bundles row: event_id={}, ticket_count={}, status=COMPLETED",
-                    eventId, ticketCount);
+            log.info(
+                    "Recorded generated_bundles row: event_id={}, ticket_count={}, status=COMPLETED",
+                    eventId,
+                    ticketCount);
 
         } finally {
             // Always delete the temp file — even when the JDBC step fails.

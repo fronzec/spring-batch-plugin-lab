@@ -25,8 +25,8 @@ public class TransientProcessingException extends RuntimeException {
      * @param threshold  the {@code transient_fail_until_attempt} threshold
      */
     public TransientProcessingException(long sourceId, int retryCount, int threshold) {
-        super("Transient failure for harvest_source.id=" + sourceId
-                + " retryCount=" + retryCount + " threshold=" + threshold);
+        super("Transient failure for harvest_source.id=" + sourceId + " retryCount=" + retryCount + " threshold="
+                + threshold);
     }
 
     /**

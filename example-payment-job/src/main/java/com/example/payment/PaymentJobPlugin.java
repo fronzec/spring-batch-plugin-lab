@@ -36,121 +36,118 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 public class PaymentJobPlugin implements BatchJobPlugin {
 
-  private static final Logger log = LoggerFactory.getLogger(PaymentJobPlugin.class);
+    private static final Logger log = LoggerFactory.getLogger(PaymentJobPlugin.class);
 
-  private static final String JOB_NAME = "payment-job";
-  private static final String VERSION = "1.0.0";
-  private static final String CSV_RESOURCE = "data/sample-payments.csv";
+    private static final String JOB_NAME = "payment-job";
+    private static final String VERSION = "1.0.0";
+    private static final String CSV_RESOURCE = "data/sample-payments.csv";
 
-  @Override
-  public String getJobName() {
-    return JOB_NAME;
-  }
+    @Override
+    public String getJobName() {
+        return JOB_NAME;
+    }
 
-  @Override
-  public String getVersion() {
-    return VERSION;
-  }
+    @Override
+    public String getVersion() {
+        return VERSION;
+    }
 
-  @Override
-  public Job configureJob(
-      JobRepository jobRepository,
-      PlatformTransactionManager transactionManager,
-      ApplicationContext parentContext) {
+    @Override
+    public Job configureJob(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            ApplicationContext parentContext) {
 
-    Tasklet paymentTasklet =
-        (contribution, chunkContext) -> {
-          log.info("PaymentJobPlugin: starting CSV processing...");
-          int rowCount = 0;
-          double total = 0.0;
+        Tasklet paymentTasklet = (contribution, chunkContext) -> {
+            log.info("PaymentJobPlugin: starting CSV processing...");
+            int rowCount = 0;
+            double total = 0.0;
 
-          try (var is =
-                  getClass().getClassLoader().getResourceAsStream(CSV_RESOURCE);
-              var reader =
-                  new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            try (var is = getClass().getClassLoader().getResourceAsStream(CSV_RESOURCE);
+                    var reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
 
-            // Skip header line
-            String header = reader.readLine();
-            log.info("CSV header: {}", header);
+                // Skip header line
+                String header = reader.readLine();
+                log.info("CSV header: {}", header);
 
-            String line;
-            while ((line = reader.readLine()) != null) {
-              rowCount++;
-              String[] fields = line.split(",");
-              if (fields.length >= 3) {
-                double amount = Double.parseDouble(fields[2].trim());
-                total += amount;
-              }
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    rowCount++;
+                    String[] fields = line.split(",");
+                    if (fields.length >= 3) {
+                        double amount = Double.parseDouble(fields[2].trim());
+                        total += amount;
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Failed to read CSV resource: {}", CSV_RESOURCE, e);
+                throw new RuntimeException("CSV processing failed", e);
             }
-          } catch (Exception e) {
-            log.error("Failed to read CSV resource: {}", CSV_RESOURCE, e);
-            throw new RuntimeException("CSV processing failed", e);
-          }
 
-          log.info(
-              "PaymentJobPlugin: processed {} payment rows, total amount: ${:.2f}",
-              rowCount,
-              total);
+            log.info("PaymentJobPlugin: processed {} payment rows, total amount: ${:.2f}", rowCount, total);
 
-          chunkContext.getStepContext().getStepExecution()
-              .getExecutionContext()
-              .put("payment.rows", rowCount);
-          chunkContext.getStepContext().getStepExecution()
-              .getExecutionContext()
-              .put("payment.total", total);
+            chunkContext
+                    .getStepContext()
+                    .getStepExecution()
+                    .getExecutionContext()
+                    .put("payment.rows", rowCount);
+            chunkContext
+                    .getStepContext()
+                    .getStepExecution()
+                    .getExecutionContext()
+                    .put("payment.total", total);
 
-          return RepeatStatus.FINISHED;
+            return RepeatStatus.FINISHED;
         };
 
-    var step =
-        new StepBuilder("paymentCsvStep", jobRepository)
-            .tasklet(paymentTasklet, transactionManager)
-            .build();
+        var step = new StepBuilder("paymentCsvStep", jobRepository)
+                .tasklet(paymentTasklet, transactionManager)
+                .build();
 
-    return new JobBuilder(JOB_NAME, jobRepository).start(step).build();
-  }
-
-  @Override
-  public Map<String, String> getDefaultParameters() {
-    return Map.of("DATE", "2024-01-01");
-  }
-
-  @Override
-  public List<String> getRequiredDependencies() {
-    return List.of();
-  }
-
-  @Override
-  public JobMetadata getMetadata() {
-    return new PaymentJobMetadata();
-  }
-
-  /** Named inner class so the compiled {@code .class} file is discoverable. */
-  public static class PaymentJobMetadata implements JobMetadata {
-
-    @Override
-    public String getDisplayName() {
-      return "Payment Processing";
+        return new JobBuilder(JOB_NAME, jobRepository).start(step).build();
     }
 
     @Override
-    public String getDescription() {
-      return "Processes a batch of payment transactions from a CSV file and computes a summary.";
+    public Map<String, String> getDefaultParameters() {
+        return Map.of("DATE", "2024-01-01");
     }
 
     @Override
-    public String getAuthor() {
-      return "Example Team";
+    public List<String> getRequiredDependencies() {
+        return List.of();
     }
 
     @Override
-    public List<String> getTags() {
-      return List.of("payment", "csv", "example");
+    public JobMetadata getMetadata() {
+        return new PaymentJobMetadata();
     }
 
-    @Override
-    public Duration getEstimatedRuntime() {
-      return Duration.ofSeconds(5);
+    /** Named inner class so the compiled {@code .class} file is discoverable. */
+    public static class PaymentJobMetadata implements JobMetadata {
+
+        @Override
+        public String getDisplayName() {
+            return "Payment Processing";
+        }
+
+        @Override
+        public String getDescription() {
+            return "Processes a batch of payment transactions from a CSV file and computes a summary.";
+        }
+
+        @Override
+        public String getAuthor() {
+            return "Example Team";
+        }
+
+        @Override
+        public List<String> getTags() {
+            return List.of("payment", "csv", "example");
+        }
+
+        @Override
+        public Duration getEstimatedRuntime() {
+            return Duration.ofSeconds(5);
+        }
     }
-  }
 }

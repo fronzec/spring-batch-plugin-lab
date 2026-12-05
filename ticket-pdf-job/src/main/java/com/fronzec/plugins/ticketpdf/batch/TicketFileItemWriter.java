@@ -24,13 +24,11 @@ public class TicketFileItemWriter implements ItemWriter<TicketDocument> {
 
     private static final Logger log = LoggerFactory.getLogger(TicketFileItemWriter.class);
 
-    private static final String INSERT_GENERATED_FILE =
-            "INSERT INTO generated_files"
-                    + " (ticket_id, storage_type, storage_path, checksum_sha256, file_size_bytes)"
-                    + " VALUES (?, ?, ?, ?, ?)";
+    private static final String INSERT_GENERATED_FILE = "INSERT INTO generated_files"
+            + " (ticket_id, storage_type, storage_path, checksum_sha256, file_size_bytes)"
+            + " VALUES (?, ?, ?, ?, ?)";
 
-    private static final String UPDATE_PROCESSED =
-            "UPDATE event_tickets SET processed = TRUE WHERE id = ?";
+    private static final String UPDATE_PROCESSED = "UPDATE event_tickets SET processed = TRUE WHERE id = ?";
 
     private final JobParamsHolder holder;
     private final JdbcTemplate jdbc;
@@ -56,24 +54,23 @@ public class TicketFileItemWriter implements ItemWriter<TicketDocument> {
                 sf = fs.write(key, doc.pdfBytes());
 
                 // 2. Insert generated_files row (within chunk tx)
-                int inserted = jdbc.update(INSERT_GENERATED_FILE,
+                int inserted = jdbc.update(
+                        INSERT_GENERATED_FILE,
                         doc.ticketId(),
                         sf.storageType(),
                         sf.path(),
                         sf.checksum(),
                         sf.sizeBytes());
                 if (inserted != 1) {
-                    throw new IllegalStateException(
-                            "Expected 1 generated_files insert for ticket id=" + doc.ticketId()
-                                    + " but affected " + inserted);
+                    throw new IllegalStateException("Expected 1 generated_files insert for ticket id=" + doc.ticketId()
+                            + " but affected " + inserted);
                 }
 
                 // 3. Mark ticket as processed (within chunk tx)
                 int updated = jdbc.update(UPDATE_PROCESSED, doc.ticketId());
                 if (updated != 1) {
-                    throw new IllegalStateException(
-                            "Expected to mark 1 ticket processed for id=" + doc.ticketId()
-                                    + " but affected " + updated);
+                    throw new IllegalStateException("Expected to mark 1 ticket processed for id=" + doc.ticketId()
+                            + " but affected " + updated);
                 }
 
                 log.debug("Written ticket id={} -> {}", doc.ticketId(), sf.path());
@@ -82,8 +79,7 @@ public class TicketFileItemWriter implements ItemWriter<TicketDocument> {
                 if (sf != null) {
                     try {
                         fs.delete(key);
-                        log.warn("Deleted orphan file '{}' after DB failure for ticket id={}",
-                                key, doc.ticketId());
+                        log.warn("Deleted orphan file '{}' after DB failure for ticket id={}", key, doc.ticketId());
                     } catch (Exception ignored) {
                         log.warn("Could not delete orphan file '{}': {}", key, ignored.getMessage());
                     }

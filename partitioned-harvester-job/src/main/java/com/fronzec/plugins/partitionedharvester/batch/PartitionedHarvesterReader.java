@@ -46,17 +46,15 @@ import org.springframework.jdbc.core.PreparedStatementSetter;
  * @see ItemStreamReader
  * @see StepExecutionListener
  */
-public class PartitionedHarvesterReader
-        implements ItemStreamReader<UsageRecord>, StepExecutionListener {
+public class PartitionedHarvesterReader implements ItemStreamReader<UsageRecord>, StepExecutionListener {
 
     private static final Logger log = LoggerFactory.getLogger(PartitionedHarvesterReader.class);
 
     /** SQL: read only rows within the assigned partition range, ordered for stable restart. */
-    private static final String RANGE_SQL =
-            "SELECT id, subscriber_id, units, rate"
-                    + " FROM usage_record"
-                    + " WHERE id BETWEEN ? AND ?"
-                    + " ORDER BY id";
+    private static final String RANGE_SQL = "SELECT id, subscriber_id, units, rate"
+            + " FROM usage_record"
+            + " WHERE id BETWEEN ? AND ?"
+            + " ORDER BY id";
 
     private final DataSource dataSource;
 
@@ -94,8 +92,12 @@ public class PartitionedHarvesterReader
         long maxId = ctx.getLong("maxId");
         String stepName = stepExecution.getStepName();
 
-        log.info("beforeStep: thread={} step={} minId={} maxId={}",
-                Thread.currentThread().getName(), stepName, minId, maxId);
+        log.info(
+                "beforeStep: thread={} step={} minId={} maxId={}",
+                Thread.currentThread().getName(),
+                stepName,
+                minId,
+                maxId);
 
         JdbcCursorItemReader<UsageRecord> delegate =
                 new JdbcCursorItemReader<>(dataSource, RANGE_SQL, new UsageRecordRowMapper());
@@ -128,7 +130,9 @@ public class PartitionedHarvesterReader
      */
     @Override
     public ExitStatus afterStep(StepExecution stepExecution) {
-        log.debug("afterStep: cleaning up ThreadLocal for thread={}", Thread.currentThread().getName());
+        log.debug(
+                "afterStep: cleaning up ThreadLocal for thread={}",
+                Thread.currentThread().getName());
         threadLocal.remove();
         return null;
     }

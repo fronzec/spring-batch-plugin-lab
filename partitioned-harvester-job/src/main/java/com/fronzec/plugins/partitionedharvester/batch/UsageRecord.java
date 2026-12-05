@@ -12,8 +12,4 @@ package com.fronzec.plugins.partitionedharvester.batch;
  * @param units        number of billable usage units consumed
  * @param rateMinor    flat rate in minor currency units per usage unit (e.g. millis or cents)
  */
-public record UsageRecord(
-        long id,
-        long subscriberId,
-        long units,
-        long rateMinor) {}
+public record UsageRecord(long id, long subscriberId, long units, long rateMinor) {}

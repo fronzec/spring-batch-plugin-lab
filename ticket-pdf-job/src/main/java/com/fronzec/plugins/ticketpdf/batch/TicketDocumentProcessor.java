@@ -34,8 +34,7 @@ import org.springframework.batch.infrastructure.item.ItemProcessor;
 public class TicketDocumentProcessor implements ItemProcessor<Ticket, TicketDocument> {
 
     private static final Logger log = LoggerFactory.getLogger(TicketDocumentProcessor.class);
-    private static final DateTimeFormatter DT_FMT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final int QR_SIZE = 200;
 
     private final JobParamsHolder holder;
@@ -49,8 +48,7 @@ public class TicketDocumentProcessor implements ItemProcessor<Ticket, TicketDocu
         log.debug("Processing ticket id={} code={}", ticket.getId(), ticket.getTicketCode());
 
         // 1. HMAC token
-        String token = HmacTokenService.sign(
-                ticket.getId(), ticket.getTicketCode(), holder.getTokenSecret());
+        String token = HmacTokenService.sign(ticket.getId(), ticket.getTicketCode(), holder.getTokenSecret());
 
         // 2. QR code as PNG bytes
         byte[] qrPng = generateQrPng(token);
@@ -64,8 +62,10 @@ public class TicketDocumentProcessor implements ItemProcessor<Ticket, TicketDocu
     private byte[] generateQrPng(String content) throws Exception {
         QRCodeWriter writer = new QRCodeWriter();
         Map<EncodeHintType, Object> hints = Map.of(
-                EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M,
-                EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name());
+                EncodeHintType.ERROR_CORRECTION,
+                ErrorCorrectionLevel.M,
+                EncodeHintType.CHARACTER_SET,
+                StandardCharsets.UTF_8.name());
         BitMatrix matrix = writer.encode(content, BarcodeFormat.QR_CODE, QR_SIZE, QR_SIZE, hints);
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         MatrixToImageWriter.writeToStream(matrix, "PNG", baos);
@@ -88,7 +88,12 @@ public class TicketDocumentProcessor implements ItemProcessor<Ticket, TicketDocu
         addField(doc, "Event:", ticket.getEventName(), labelFont, valueFont);
         addField(doc, "Holder:", ticket.getHolderName(), labelFont, valueFont);
         addField(doc, "Seat:", ticket.getSeat() != null ? ticket.getSeat() : "—", labelFont, valueFont);
-        addField(doc, "Location:", ticket.getEventLocation() != null ? ticket.getEventLocation() : "—", labelFont, valueFont);
+        addField(
+                doc,
+                "Location:",
+                ticket.getEventLocation() != null ? ticket.getEventLocation() : "—",
+                labelFont,
+                valueFont);
         addField(doc, "Date/Time:", ticket.getEventDatetime().format(DT_FMT), labelFont, valueFont);
         addField(doc, "Ticket Code:", ticket.getTicketCode(), labelFont, valueFont);
 
@@ -103,8 +108,7 @@ public class TicketDocumentProcessor implements ItemProcessor<Ticket, TicketDocu
         return baos.toByteArray();
     }
 
-    private void addField(Document doc, String label, String value, Font lf, Font vf)
-            throws Exception {
+    private void addField(Document doc, String label, String value, Font lf, Font vf) throws Exception {
         Paragraph p = new Paragraph();
         p.add(new com.lowagie.text.Chunk(label + " ", lf));
         p.add(new com.lowagie.text.Chunk(value, vf));

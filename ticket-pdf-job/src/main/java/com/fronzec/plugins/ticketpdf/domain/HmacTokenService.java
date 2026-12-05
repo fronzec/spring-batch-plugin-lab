@@ -37,8 +37,7 @@ public final class HmacTokenService {
             throw new IllegalArgumentException("TOKEN_SECRET must not be blank");
         }
         if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
-            throw new IllegalArgumentException(
-                    "TOKEN_SECRET must be at least 32 bytes for HMAC-SHA256 strength");
+            throw new IllegalArgumentException("TOKEN_SECRET must be at least 32 bytes for HMAC-SHA256 strength");
         }
         String payload = ticketId + "|" + ticketCode;
         String signature = hmacBase64Url(secret, payload);

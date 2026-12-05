@@ -62,8 +62,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 public class PartitionedHarvesterJobPlugin implements BatchJobPlugin {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(PartitionedHarvesterJobPlugin.class);
+    private static final Logger log = LoggerFactory.getLogger(PartitionedHarvesterJobPlugin.class);
 
     /** Job name registered in the Spring Batch job repository. */
     static final String JOB_NAME = "partitioned-harvester-job";
@@ -168,7 +167,7 @@ public class PartitionedHarvesterJobPlugin implements BatchJobPlugin {
                 .reader(reader)
                 .processor(processor)
                 .writer(writer)
-                .listener((Object) reader)   // reader IS the StepExecutionListener
+                .listener((Object) reader) // reader IS the StepExecutionListener
                 .build();
 
         // ── Manager (partition) step ──────────────────────────────────────────
@@ -184,8 +183,7 @@ public class PartitionedHarvesterJobPlugin implements BatchJobPlugin {
 
         // ── Job ───────────────────────────────────────────────────────────────
         return new JobBuilder(JOB_NAME, jobRepository)
-                .validator(new PartitionedHarvesterJobParametersValidator(
-                        GRID_SIZE_DEFAULT, CHUNK_SIZE_DEFAULT))
+                .validator(new PartitionedHarvesterJobParametersValidator(GRID_SIZE_DEFAULT, CHUNK_SIZE_DEFAULT))
                 .start(managerStep)
                 .build();
     }

@@ -105,6 +105,7 @@ class PartitionedHarvesterRestartIntegrationTest {
      * Long.MAX_VALUE / 2 + 1 = 4611686018427387904; multiplied by 3 overflows long.
      */
     private static final long POISON_UNITS = Long.MAX_VALUE / 2 + 1;
+
     private static final long POISON_RATE = 3L;
 
     /**
@@ -144,33 +145,30 @@ class PartitionedHarvesterRestartIntegrationTest {
 
         // Bootstrap Spring Batch metadata schema
         try (Connection conn = ds.getConnection()) {
-            ScriptUtils.executeSqlScript(conn,
-                    new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
+            ScriptUtils.executeSqlScript(conn, new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
         }
 
         // Create application tables (mirrors V8 Flyway migration DDL)
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS usage_record ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " subscriber_id BIGINT NOT NULL,"
-                        + " units BIGINT NOT NULL,"
-                        + " rate BIGINT NOT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS usage_record ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " subscriber_id BIGINT NOT NULL,"
+                + " units BIGINT NOT NULL,"
+                + " rate BIGINT NOT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS billing_charge ("
-                        + " id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-                        + " source_id BIGINT NOT NULL,"
-                        + " subscriber_id BIGINT NOT NULL,"
-                        + " units BIGINT NOT NULL,"
-                        + " rate BIGINT NOT NULL,"
-                        + " cost BIGINT NOT NULL,"
-                        + " job_execution_id BIGINT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " CONSTRAINT uk_billing_charge_source UNIQUE (source_id)"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS billing_charge ("
+                + " id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                + " source_id BIGINT NOT NULL,"
+                + " subscriber_id BIGINT NOT NULL,"
+                + " units BIGINT NOT NULL,"
+                + " rate BIGINT NOT NULL,"
+                + " cost BIGINT NOT NULL,"
+                + " job_execution_id BIGINT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT uk_billing_charge_source UNIQUE (source_id)"
+                + ")");
 
         // Bootstrap a single shared JobRepository — metadata persists between both launches
         JdbcJobRepositoryFactoryBean factory = new JdbcJobRepositoryFactoryBean();
@@ -205,29 +203,33 @@ class PartitionedHarvesterRestartIntegrationTest {
     private void seedUsageRecords() {
         // partition0: ids 1-5
         for (long id = 1L; id <= 5L; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 100L, 10L, 5L);
+            jdbc.update(
+                    "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 100L, 10L, 5L);
         }
         // partition1: ids 6-10
         for (long id = 6L; id <= 10L; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 101L, 20L, 3L);
+            jdbc.update(
+                    "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 101L, 20L, 3L);
         }
         // partition2: ids 11-15 — id=13 is the POISON row (overflow)
         for (long id = 11L; id <= 15L; id++) {
             if (id == POISON_ID) {
                 // Poison: units × rate overflows Math.multiplyExact
-                jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                        id, 102L, POISON_UNITS, POISON_RATE);
+                jdbc.update(
+                        "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
+                        id,
+                        102L,
+                        POISON_UNITS,
+                        POISON_RATE);
             } else {
-                jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                        id, 102L, 5L, 8L);
+                jdbc.update(
+                        "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 102L, 5L, 8L);
             }
         }
         // partition3: ids 16-24
         for (long id = 16L; id <= 24L; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 103L, 15L, 4L);
+            jdbc.update(
+                    "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 103L, 15L, 4L);
         }
     }
 
@@ -243,9 +245,8 @@ class PartitionedHarvesterRestartIntegrationTest {
         PartitionedHarvesterJobPlugin plugin = new PartitionedHarvesterJobPlugin();
         Job job = plugin.configureJob(jobRepository, txManager, stubContext);
 
-        JobParameters params = new JobParametersBuilder()
-                .addString("RUN_DATE", RUN_DATE)
-                .toJobParameters();
+        JobParameters params =
+                new JobParametersBuilder().addString("RUN_DATE", RUN_DATE).toJobParameters();
 
         TaskExecutorJobLauncher launcher = new TaskExecutorJobLauncher();
         launcher.setJobRepository(jobRepository);
@@ -265,8 +266,7 @@ class PartitionedHarvesterRestartIntegrationTest {
     }
 
     private int countDistinctSourceIds() {
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(DISTINCT source_id) FROM billing_charge", Integer.class);
+        Integer count = jdbc.queryForObject("SELECT COUNT(DISTINCT source_id) FROM billing_charge", Integer.class);
         return count != null ? count : 0;
     }
 
@@ -339,8 +339,7 @@ class PartitionedHarvesterRestartIntegrationTest {
 
         // ── Spring Batch metadata: 2 executions, 1 shared JobInstance ────────────
         List<Map<String, Object>> executions = jdbc.queryForList(
-                "SELECT JOB_INSTANCE_ID, STATUS FROM BATCH_JOB_EXECUTION"
-                        + " ORDER BY JOB_EXECUTION_ID");
+                "SELECT JOB_INSTANCE_ID, STATUS FROM BATCH_JOB_EXECUTION" + " ORDER BY JOB_EXECUTION_ID");
 
         assertThat(executions)
                 .as("Exactly 2 JobExecutions must exist (Run 1 FAILED + Run 2 COMPLETED)")

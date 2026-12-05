@@ -35,7 +35,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class BundlePersistTaskletTest {
 
-    @TempDir Path tempDir;
+    @TempDir
+    Path tempDir;
 
     private DataSource dataSource;
     private JdbcTemplate jdbc;
@@ -50,19 +51,18 @@ class BundlePersistTaskletTest {
         this.dataSource = ds;
         this.jdbc = new JdbcTemplate(ds);
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS generated_bundles ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " event_id BIGINT NOT NULL,"
-                        + " storage_type VARCHAR(16) NOT NULL DEFAULT 'LOCAL',"
-                        + " storage_path VARCHAR(1024) NOT NULL,"
-                        + " checksum_sha256 CHAR(64) NOT NULL,"
-                        + " file_size_bytes BIGINT NOT NULL,"
-                        + " ticket_count INT NOT NULL,"
-                        + " status VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " CONSTRAINT uk_gb_event UNIQUE (event_id)"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS generated_bundles ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " event_id BIGINT NOT NULL,"
+                + " storage_type VARCHAR(16) NOT NULL DEFAULT 'LOCAL',"
+                + " storage_path VARCHAR(1024) NOT NULL,"
+                + " checksum_sha256 CHAR(64) NOT NULL,"
+                + " file_size_bytes BIGINT NOT NULL,"
+                + " ticket_count INT NOT NULL,"
+                + " status VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT uk_gb_event UNIQUE (event_id)"
+                + ")");
     }
 
     @BeforeEach
@@ -70,8 +70,7 @@ class BundlePersistTaskletTest {
         jdbc.execute("DELETE FROM generated_bundles");
     }
 
-    private ChunkContext buildChunkContext(long eventId, String outputDir,
-            String tempZipPath, int ticketCount) {
+    private ChunkContext buildChunkContext(long eventId, String outputDir, String tempZipPath, int ticketCount) {
         JobParameters params = new JobParametersBuilder()
                 .addString("EVENT_ID", String.valueOf(eventId))
                 .addString("OUTPUT_DIR", outputDir)
@@ -107,8 +106,8 @@ class BundlePersistTaskletTest {
         assertThat(status).isEqualTo(RepeatStatus.FINISHED);
 
         // No DB insert performed
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM generated_bundles WHERE event_id = 10", Integer.class);
+        Integer count =
+                jdbc.queryForObject("SELECT COUNT(*) FROM generated_bundles WHERE event_id = 10", Integer.class);
         assertThat(count).isZero();
     }
 
@@ -116,7 +115,7 @@ class BundlePersistTaskletTest {
     void execute_uploadsZipAndInserts_generatedBundles() throws Exception {
         // Create a real temp zip file on disk
         Path tempZip = Files.createTempFile(tempDir, "bundle-test-", ".zip");
-        byte[] zipContent = new byte[]{0x50, 0x4B, 0x05, 0x06}; // minimal zip end-of-central-dir
+        byte[] zipContent = new byte[] {0x50, 0x4B, 0x05, 0x06}; // minimal zip end-of-central-dir
         Files.write(tempZip, zipContent);
 
         BundleParamsHolder holder = new BundleParamsHolder();
@@ -134,8 +133,7 @@ class BundlePersistTaskletTest {
         assertThat(tempZip).doesNotExist();
 
         // DB row inserted
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT * FROM generated_bundles WHERE event_id = 42");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM generated_bundles WHERE event_id = 42");
         assertThat(rows).hasSize(1);
 
         Map<String, Object> row = rows.get(0);
@@ -150,7 +148,7 @@ class BundlePersistTaskletTest {
     void execute_deletesTemp_evenOnJdbcFailure() throws Exception {
         // Create a temp zip file
         Path tempZip = Files.createTempFile(tempDir, "fail-test-", ".zip");
-        Files.write(tempZip, new byte[]{0x50, 0x4B});
+        Files.write(tempZip, new byte[] {0x50, 0x4B});
 
         BundleParamsHolder holder = new BundleParamsHolder();
         holder.setEventId("999");
@@ -208,7 +206,7 @@ class BundlePersistTaskletTest {
                 "a".repeat(64));
 
         Path tempZip = Files.createTempFile(tempDir, "idempotent-", ".zip");
-        Files.write(tempZip, new byte[]{0x50, 0x4B, 0x05, 0x06});
+        Files.write(tempZip, new byte[] {0x50, 0x4B, 0x05, 0x06});
 
         BundleParamsHolder holder = new BundleParamsHolder();
         holder.setEventId("77");
@@ -220,13 +218,13 @@ class BundlePersistTaskletTest {
         tasklet.execute(null, ctx);
 
         // Still exactly one row after re-run
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM generated_bundles WHERE event_id = 77", Integer.class);
+        Integer count =
+                jdbc.queryForObject("SELECT COUNT(*) FROM generated_bundles WHERE event_id = 77", Integer.class);
         assertThat(count).isEqualTo(1);
 
         // ticket_count updated to new value
-        Integer newCount = jdbc.queryForObject(
-                "SELECT ticket_count FROM generated_bundles WHERE event_id = 77", Integer.class);
+        Integer newCount =
+                jdbc.queryForObject("SELECT ticket_count FROM generated_bundles WHERE event_id = 77", Integer.class);
         assertThat(newCount).isEqualTo(5);
     }
 }

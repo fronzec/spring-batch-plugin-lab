@@ -55,10 +55,10 @@ public class HarvestRetryListener implements RetryListener {
      * @param <E>       exception type
      */
     @Override
-    public <T, E extends Throwable> void onError(RetryContext context,
-                                                  RetryCallback<T, E> callback,
-                                                  Throwable throwable) {
-        log.info("Retry attempt {} failed with {}: {}",
+    public <T, E extends Throwable> void onError(
+            RetryContext context, RetryCallback<T, E> callback, Throwable throwable) {
+        log.info(
+                "Retry attempt {} failed with {}: {}",
                 context.getRetryCount(),
                 throwable.getClass().getSimpleName(),
                 throwable.getMessage());
@@ -74,14 +74,13 @@ public class HarvestRetryListener implements RetryListener {
      * @param <E>       exception type
      */
     @Override
-    public <T, E extends Throwable> void close(RetryContext context,
-                                                RetryCallback<T, E> callback,
-                                                Throwable throwable) {
+    public <T, E extends Throwable> void close(
+            RetryContext context, RetryCallback<T, E> callback, Throwable throwable) {
         if (throwable == null) {
-            log.debug("Retry template closed successfully after {} attempt(s)",
-                    context.getRetryCount() + 1);
+            log.debug("Retry template closed successfully after {} attempt(s)", context.getRetryCount() + 1);
         } else {
-            log.debug("Retry template closed after {} attempt(s) — exhausted: {}",
+            log.debug(
+                    "Retry template closed after {} attempt(s) — exhausted: {}",
                     context.getRetryCount() + 1,
                     throwable.getClass().getSimpleName());
         }

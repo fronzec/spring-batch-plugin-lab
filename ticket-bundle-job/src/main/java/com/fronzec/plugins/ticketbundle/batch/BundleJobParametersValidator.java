@@ -32,19 +32,16 @@ public class BundleJobParametersValidator implements JobParametersValidator {
         try {
             numericEventId = Long.parseLong(eventId.trim());
         } catch (NumberFormatException e) {
-            throw new InvalidJobParametersException(
-                    "EVENT_ID must be a numeric value, got: " + eventId);
+            throw new InvalidJobParametersException("EVENT_ID must be a numeric value, got: " + eventId);
         }
 
         if (numericEventId <= 0) {
-            throw new InvalidJobParametersException(
-                    "EVENT_ID must be a positive long, got: " + numericEventId);
+            throw new InvalidJobParametersException("EVENT_ID must be a positive long, got: " + numericEventId);
         }
 
         String outputDir = parameters.getString("OUTPUT_DIR");
         if (outputDir == null || outputDir.isBlank()) {
-            throw new InvalidJobParametersException(
-                    "OUTPUT_DIR is required and must be non-blank");
+            throw new InvalidJobParametersException("OUTPUT_DIR is required and must be non-blank");
         }
     }
 }

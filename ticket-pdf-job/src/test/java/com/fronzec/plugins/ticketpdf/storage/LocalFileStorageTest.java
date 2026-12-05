@@ -15,7 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 class LocalFileStorageTest {
 
-    @TempDir Path tempDir;
+    @TempDir
+    Path tempDir;
 
     private String sha256Hex(byte[] bytes) {
         try {
@@ -105,16 +106,14 @@ class LocalFileStorageTest {
     void write_rejectsPathTraversalKey() {
         LocalFileStorage storage = new LocalFileStorage(tempDir);
 
-        assertThatThrownBy(
-                () -> storage.write("../escape.pdf", "x".getBytes(StandardCharsets.UTF_8)))
-            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.write("../escape.pdf", "x".getBytes(StandardCharsets.UTF_8)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void delete_rejectsPathTraversalKey() {
         LocalFileStorage storage = new LocalFileStorage(tempDir);
 
-        assertThatThrownBy(() -> storage.delete("../../etc/passwd"))
-            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.delete("../../etc/passwd")).isInstanceOf(IllegalArgumentException.class);
     }
 }

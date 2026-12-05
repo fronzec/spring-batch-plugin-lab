@@ -76,53 +76,49 @@ class TicketBundleJobIntegrationTest {
 
         // Apply Spring Batch H2 schema
         try (Connection conn = ds.getConnection()) {
-            ScriptUtils.executeSqlScript(conn,
-                    new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
+            ScriptUtils.executeSqlScript(conn, new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
         }
 
         // Create application tables
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS event_tickets ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " event_id BIGINT NOT NULL,"
-                        + " ticket_code VARCHAR(64) NOT NULL,"
-                        + " holder_name VARCHAR(255) NOT NULL,"
-                        + " event_name VARCHAR(255) NOT NULL,"
-                        + " event_location VARCHAR(255) NULL,"
-                        + " seat VARCHAR(64) NULL,"
-                        + " event_datetime TIMESTAMP NOT NULL,"
-                        + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " CONSTRAINT uk_event_tickets_ticket_code UNIQUE (ticket_code)"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS event_tickets ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " event_id BIGINT NOT NULL,"
+                + " ticket_code VARCHAR(64) NOT NULL,"
+                + " holder_name VARCHAR(255) NOT NULL,"
+                + " event_name VARCHAR(255) NOT NULL,"
+                + " event_location VARCHAR(255) NULL,"
+                + " seat VARCHAR(64) NULL,"
+                + " event_datetime TIMESTAMP NOT NULL,"
+                + " processed BOOLEAN NOT NULL DEFAULT FALSE,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT uk_event_tickets_ticket_code UNIQUE (ticket_code)"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS generated_files ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " ticket_id BIGINT NOT NULL,"
-                        + " storage_type VARCHAR(16) NOT NULL DEFAULT 'LOCAL',"
-                        + " storage_path VARCHAR(1024) NOT NULL,"
-                        + " checksum_sha256 CHAR(64) NOT NULL,"
-                        + " file_size_bytes BIGINT NOT NULL,"
-                        + " generated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " CONSTRAINT fk_generated_files_ticket"
-                        + "     FOREIGN KEY (ticket_id) REFERENCES event_tickets (id),"
-                        + " CONSTRAINT uk_generated_files_ticket UNIQUE (ticket_id)"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS generated_files ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " ticket_id BIGINT NOT NULL,"
+                + " storage_type VARCHAR(16) NOT NULL DEFAULT 'LOCAL',"
+                + " storage_path VARCHAR(1024) NOT NULL,"
+                + " checksum_sha256 CHAR(64) NOT NULL,"
+                + " file_size_bytes BIGINT NOT NULL,"
+                + " generated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT fk_generated_files_ticket"
+                + "     FOREIGN KEY (ticket_id) REFERENCES event_tickets (id),"
+                + " CONSTRAINT uk_generated_files_ticket UNIQUE (ticket_id)"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS generated_bundles ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " event_id BIGINT NOT NULL,"
-                        + " storage_type VARCHAR(16) NOT NULL DEFAULT 'LOCAL',"
-                        + " storage_path VARCHAR(1024) NOT NULL,"
-                        + " checksum_sha256 CHAR(64) NOT NULL,"
-                        + " file_size_bytes BIGINT NOT NULL,"
-                        + " ticket_count INT NOT NULL,"
-                        + " status VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " CONSTRAINT uk_generated_bundles_event UNIQUE (event_id)"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS generated_bundles ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " event_id BIGINT NOT NULL,"
+                + " storage_type VARCHAR(16) NOT NULL DEFAULT 'LOCAL',"
+                + " storage_path VARCHAR(1024) NOT NULL,"
+                + " checksum_sha256 CHAR(64) NOT NULL,"
+                + " file_size_bytes BIGINT NOT NULL,"
+                + " ticket_count INT NOT NULL,"
+                + " status VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT uk_generated_bundles_event UNIQUE (event_id)"
+                + ")");
 
         // Bootstrap Spring Batch JobRepository
         JdbcJobRepositoryFactoryBean factory = new JdbcJobRepositoryFactoryBean();
@@ -153,17 +149,19 @@ class TicketBundleJobIntegrationTest {
                         + " (event_id, ticket_code, holder_name, event_name,"
                         + "  event_location, seat, event_datetime, processed)"
                         + " VALUES (?, ?, ?, ?, ?, ?, ?, FALSE)",
-                eventId, ticketCode, "Test Holder", "Test Event",
-                "Test Venue", "A1",
+                eventId,
+                ticketCode,
+                "Test Holder",
+                "Test Event",
+                "Test Venue",
+                "A1",
                 Timestamp.valueOf(LocalDateTime.of(2024, 6, 15, 18, 0)));
-        return jdbc.queryForObject(
-                "SELECT id FROM event_tickets WHERE ticket_code = ?", Long.class, ticketCode);
+        return jdbc.queryForObject("SELECT id FROM event_tickets WHERE ticket_code = ?", Long.class, ticketCode);
     }
 
     private Path createSourcePdf(String filename) throws Exception {
         Path file = outputDir.resolve(filename);
-        byte[] content = ("%PDF-test-content-" + filename)
-                .getBytes(StandardCharsets.UTF_8);
+        byte[] content = ("%PDF-test-content-" + filename).getBytes(StandardCharsets.UTF_8);
         Files.write(file, content);
         return file;
     }
@@ -180,9 +178,11 @@ class TicketBundleJobIntegrationTest {
                 "INSERT INTO generated_files"
                         + " (ticket_id, storage_type, storage_path, checksum_sha256, file_size_bytes)"
                         + " VALUES (?, 'LOCAL', ?, ?, ?)",
-                ticketId, sourcePath.toAbsolutePath().toString(), checksum, content.length);
-        return jdbc.queryForObject(
-                "SELECT id FROM generated_files WHERE ticket_id = ?", Long.class, ticketId);
+                ticketId,
+                sourcePath.toAbsolutePath().toString(),
+                checksum,
+                content.length);
+        return jdbc.queryForObject("SELECT id FROM generated_files WHERE ticket_id = ?", Long.class, ticketId);
     }
 
     private BatchStatus runJob(long eventId) throws Exception {
@@ -233,8 +233,8 @@ class TicketBundleJobIntegrationTest {
         assertThat(entryNames).hasSize(3);
 
         // DB row exists with correct fields
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT * FROM generated_bundles WHERE event_id = ?", eventId);
+        List<Map<String, Object>> rows =
+                jdbc.queryForList("SELECT * FROM generated_bundles WHERE event_id = ?", eventId);
         assertThat(rows).hasSize(1);
 
         Map<String, Object> row = rows.get(0);
@@ -270,8 +270,8 @@ class TicketBundleJobIntegrationTest {
         assertThat(entries).noneMatch(n -> n.contains("21a") || n.contains("21b"));
 
         // No row for event 21
-        Integer count21 = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM generated_bundles WHERE event_id = 21", Integer.class);
+        Integer count21 =
+                jdbc.queryForObject("SELECT COUNT(*) FROM generated_bundles WHERE event_id = 21", Integer.class);
         assertThat(count21).isZero();
     }
 
@@ -286,8 +286,8 @@ class TicketBundleJobIntegrationTest {
         assertThat(bundleZip).doesNotExist();
 
         // No DB row
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM generated_bundles WHERE event_id = 999", Integer.class);
+        Integer count =
+                jdbc.queryForObject("SELECT COUNT(*) FROM generated_bundles WHERE event_id = 999", Integer.class);
         assertThat(count).isZero();
     }
 
@@ -302,7 +302,10 @@ class TicketBundleJobIntegrationTest {
                 "INSERT INTO generated_files"
                         + " (ticket_id, storage_type, storage_path, checksum_sha256, file_size_bytes)"
                         + " VALUES (?, 'LOCAL', ?, ?, ?)",
-                ticket, nonExistent.toAbsolutePath().toString(), "a".repeat(64), 0L);
+                ticket,
+                nonExistent.toAbsolutePath().toString(),
+                "a".repeat(64),
+                0L);
 
         BatchStatus status = runJob(eventId);
         assertThat(status).isEqualTo(BatchStatus.FAILED);

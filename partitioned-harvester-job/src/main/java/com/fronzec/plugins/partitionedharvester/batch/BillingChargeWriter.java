@@ -76,15 +76,12 @@ public class BillingChargeWriter implements ItemWriter<BillingCharge> {
                     charge.units(),
                     charge.rateMinor(),
                     charge.costMinor(),
-                    charge.sourceId());   // WHERE NOT EXISTS lookup key
+                    charge.sourceId()); // WHERE NOT EXISTS lookup key
 
             if (updated == 0) {
-                log.debug(
-                        "billing_charge source_id={} already exists — skipping INSERT (no-op)",
-                        charge.sourceId());
+                log.debug("billing_charge source_id={} already exists — skipping INSERT (no-op)", charge.sourceId());
             } else {
-                log.debug("billing_charge source_id={} inserted cost={}",
-                        charge.sourceId(), charge.costMinor());
+                log.debug("billing_charge source_id={} inserted cost={}", charge.sourceId(), charge.costMinor());
             }
         }
         log.info("Writer committed {} items", chunk.size());

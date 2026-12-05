@@ -37,8 +37,7 @@ class PartitionedHarvesterJobParametersValidatorTest {
 
     @Test
     void validate_nullParameters_throws() {
-        assertThatThrownBy(() -> validator.validate(null))
-                .isInstanceOf(InvalidJobParametersException.class);
+        assertThatThrownBy(() -> validator.validate(null)).isInstanceOf(InvalidJobParametersException.class);
     }
 
     // ── SC-08.1 — GRID_SIZE = 0 is rejected ──────────────────────────────────
@@ -78,8 +77,7 @@ class PartitionedHarvesterJobParametersValidatorTest {
     @Test
     void validate_defaultValues_noException() {
         // Build-time constants: GRID_SIZE=4, CHUNK_SIZE=100
-        assertThatCode(() -> validator.validate(params(4L, 100L)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(params(4L, 100L))).doesNotThrowAnyException();
     }
 
     @Test
@@ -103,21 +101,18 @@ class PartitionedHarvesterJobParametersValidatorTest {
     @Test
     void validate_missingGridSize_noException() {
         // Only CHUNK_SIZE provided; GRID_SIZE absent → valid (default will be used)
-        assertThatCode(() -> validator.validate(params(null, 100L)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(params(null, 100L))).doesNotThrowAnyException();
     }
 
     @Test
     void validate_missingChunkSize_noException() {
         // Only GRID_SIZE provided; CHUNK_SIZE absent → valid (default will be used)
-        assertThatCode(() -> validator.validate(params(4L, null)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(params(4L, null))).doesNotThrowAnyException();
     }
 
     @Test
     void validate_noParametersAtAll_noException() {
         // Both absent → valid (all defaults apply)
-        assertThatCode(() -> validator.validate(params(null, null)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(params(null, null))).doesNotThrowAnyException();
     }
 }

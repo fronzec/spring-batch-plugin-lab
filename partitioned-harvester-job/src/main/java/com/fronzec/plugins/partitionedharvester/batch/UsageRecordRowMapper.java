@@ -31,10 +31,6 @@ public class UsageRecordRowMapper implements RowMapper<UsageRecord> {
      */
     @Override
     public UsageRecord mapRow(ResultSet rs, int rowNum) throws SQLException {
-        return new UsageRecord(
-                rs.getLong("id"),
-                rs.getLong("subscriber_id"),
-                rs.getLong("units"),
-                rs.getLong("rate"));
+        return new UsageRecord(rs.getLong("id"), rs.getLong("subscriber_id"), rs.getLong("units"), rs.getLong("rate"));
     }
 }

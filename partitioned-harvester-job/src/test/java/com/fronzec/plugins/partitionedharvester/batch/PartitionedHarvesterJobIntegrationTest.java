@@ -95,33 +95,30 @@ class PartitionedHarvesterJobIntegrationTest {
 
         // Bootstrap Spring Batch metadata schema (BATCH_JOB_INSTANCE, BATCH_JOB_EXECUTION, ...)
         try (Connection conn = ds.getConnection()) {
-            ScriptUtils.executeSqlScript(conn,
-                    new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
+            ScriptUtils.executeSqlScript(conn, new ClassPathResource("org/springframework/batch/core/schema-h2.sql"));
         }
 
         // Create application tables inline (mirrors the DDL from V8 Flyway migration)
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS usage_record ("
-                        + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
-                        + " subscriber_id BIGINT NOT NULL,"
-                        + " units BIGINT NOT NULL,"
-                        + " rate BIGINT NOT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS usage_record ("
+                + " id BIGINT PRIMARY KEY AUTO_INCREMENT,"
+                + " subscriber_id BIGINT NOT NULL,"
+                + " units BIGINT NOT NULL,"
+                + " rate BIGINT NOT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+                + ")");
 
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS billing_charge ("
-                        + " id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-                        + " source_id BIGINT NOT NULL,"
-                        + " subscriber_id BIGINT NOT NULL,"
-                        + " units BIGINT NOT NULL,"
-                        + " rate BIGINT NOT NULL,"
-                        + " cost BIGINT NOT NULL,"
-                        + " job_execution_id BIGINT NULL,"
-                        + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                        + " CONSTRAINT uk_billing_charge_source UNIQUE (source_id)"
-                        + ")");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS billing_charge ("
+                + " id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                + " source_id BIGINT NOT NULL,"
+                + " subscriber_id BIGINT NOT NULL,"
+                + " units BIGINT NOT NULL,"
+                + " rate BIGINT NOT NULL,"
+                + " cost BIGINT NOT NULL,"
+                + " job_execution_id BIGINT NULL,"
+                + " recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT uk_billing_charge_source UNIQUE (source_id)"
+                + ")");
 
         // Bootstrap Spring Batch JobRepository
         JdbcJobRepositoryFactoryBean factory = new JdbcJobRepositoryFactoryBean();
@@ -165,23 +162,22 @@ class PartitionedHarvesterJobIntegrationTest {
     private void insertSeedData() {
         // partition0: ids 1-5, subscriber=100, units=10, rate=5 → cost=50
         for (long id = 1L; id <= 5L; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 100L, 10L, 5L);
+            jdbc.update(
+                    "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 100L, 10L, 5L);
         }
         // partition1: ids 6-10, subscriber=101, units=20, rate=3 → cost=60
         for (long id = 6L; id <= 10L; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 101L, 20L, 3L);
+            jdbc.update(
+                    "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 101L, 20L, 3L);
         }
         // partition2: ids 11-15, subscriber=102, units=5, rate=8 → cost=40
         for (long id = 11L; id <= 15L; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 102L, 5L, 8L);
+            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 102L, 5L, 8L);
         }
         // partition3: ids 16-24, subscriber=103, units=15, rate=4 → cost=60
         for (long id = 16L; id <= 24L; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 103L, 15L, 4L);
+            jdbc.update(
+                    "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 103L, 15L, 4L);
         }
     }
 
@@ -196,8 +192,7 @@ class PartitionedHarvesterJobIntegrationTest {
     }
 
     private int countDistinctSourceIds() {
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(DISTINCT source_id) FROM billing_charge", Integer.class);
+        Integer count = jdbc.queryForObject("SELECT COUNT(DISTINCT source_id) FROM billing_charge", Integer.class);
         return count != null ? count : 0;
     }
 
@@ -257,23 +252,19 @@ class PartitionedHarvesterJobIntegrationTest {
 
         // Spot-check one charge per partition
         // id=3:  units=10, rate=5  → cost=50
-        Long cost3 = jdbc.queryForObject(
-                "SELECT cost FROM billing_charge WHERE source_id = 3", Long.class);
+        Long cost3 = jdbc.queryForObject("SELECT cost FROM billing_charge WHERE source_id = 3", Long.class);
         assertThat(cost3).isEqualTo(50L);
 
         // id=8:  units=20, rate=3  → cost=60
-        Long cost8 = jdbc.queryForObject(
-                "SELECT cost FROM billing_charge WHERE source_id = 8", Long.class);
+        Long cost8 = jdbc.queryForObject("SELECT cost FROM billing_charge WHERE source_id = 8", Long.class);
         assertThat(cost8).isEqualTo(60L);
 
         // id=12: units=5,  rate=8  → cost=40
-        Long cost12 = jdbc.queryForObject(
-                "SELECT cost FROM billing_charge WHERE source_id = 12", Long.class);
+        Long cost12 = jdbc.queryForObject("SELECT cost FROM billing_charge WHERE source_id = 12", Long.class);
         assertThat(cost12).isEqualTo(40L);
 
         // id=20: units=15, rate=4  → cost=60
-        Long cost20 = jdbc.queryForObject(
-                "SELECT cost FROM billing_charge WHERE source_id = 20", Long.class);
+        Long cost20 = jdbc.queryForObject("SELECT cost FROM billing_charge WHERE source_id = 20", Long.class);
         assertThat(cost20).isEqualTo(60L);
     }
 
@@ -315,14 +306,14 @@ class PartitionedHarvesterJobIntegrationTest {
                 .hasSize(4);
 
         // Confirm each expected partition name is present
-        List<String> stepNames = stepExecs.stream()
-                .map(r -> (String) r.get("STEP_NAME"))
-                .toList();
-        assertThat(stepNames).containsExactlyInAnyOrder(
-                "usageWorkerStep:partition0",
-                "usageWorkerStep:partition1",
-                "usageWorkerStep:partition2",
-                "usageWorkerStep:partition3");
+        List<String> stepNames =
+                stepExecs.stream().map(r -> (String) r.get("STEP_NAME")).toList();
+        assertThat(stepNames)
+                .containsExactlyInAnyOrder(
+                        "usageWorkerStep:partition0",
+                        "usageWorkerStep:partition1",
+                        "usageWorkerStep:partition2",
+                        "usageWorkerStep:partition3");
     }
 
     // ── Scenario 3: 1:1 idempotency ──────────────────────────────────────────────
@@ -388,10 +379,10 @@ class PartitionedHarvesterJobIntegrationTest {
         long extraStart = 25L;
         long extraEnd = 1024L;
         long extraCount = extraEnd - extraStart + 1; // 1000
-        long extraCost = extraCount * 20L;           // 20000
+        long extraCost = extraCount * 20L; // 20000
         for (long id = extraStart; id <= extraEnd; id++) {
-            jdbc.update("INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)",
-                    id, 200L, 10L, 2L);
+            jdbc.update(
+                    "INSERT INTO usage_record (id, subscriber_id, units, rate) VALUES (?,?,?,?)", id, 200L, 10L, 2L);
         }
 
         try {

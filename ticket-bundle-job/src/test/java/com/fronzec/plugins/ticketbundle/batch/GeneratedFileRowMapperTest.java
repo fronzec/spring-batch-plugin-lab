@@ -28,12 +28,11 @@ class GeneratedFileRowMapperTest {
         ds.setPassword("");
         jdbc = new JdbcTemplate(ds);
 
-        jdbc.execute(
-                "CREATE TABLE generated_files_mapper_test ("
-                        + " id BIGINT PRIMARY KEY,"
-                        + " ticket_id BIGINT NOT NULL,"
-                        + " storage_path VARCHAR(1024) NOT NULL"
-                        + ")");
+        jdbc.execute("CREATE TABLE generated_files_mapper_test ("
+                + " id BIGINT PRIMARY KEY,"
+                + " ticket_id BIGINT NOT NULL,"
+                + " storage_path VARCHAR(1024) NOT NULL"
+                + ")");
         jdbc.execute("INSERT INTO generated_files_mapper_test VALUES (42, 7, '/data/tickets/7.pdf')");
         jdbc.execute("INSERT INTO generated_files_mapper_test VALUES (1, 2, '/tmp/bundle-test.pdf')");
     }
@@ -41,8 +40,7 @@ class GeneratedFileRowMapperTest {
     @Test
     void mapRow_mapsAllFieldsCorrectly() {
         GeneratedFileRow row = jdbc.queryForObject(
-                "SELECT id, ticket_id, storage_path FROM generated_files_mapper_test WHERE id = 42",
-                mapper);
+                "SELECT id, ticket_id, storage_path FROM generated_files_mapper_test WHERE id = 42", mapper);
 
         assertThat(row).isNotNull();
         assertThat(row.id()).isEqualTo(42L);
@@ -53,8 +51,7 @@ class GeneratedFileRowMapperTest {
     @Test
     void mapRow_mapsStoragePath_fromStoragePathColumn() {
         GeneratedFileRow row = jdbc.queryForObject(
-                "SELECT id, ticket_id, storage_path FROM generated_files_mapper_test WHERE id = 1",
-                mapper);
+                "SELECT id, ticket_id, storage_path FROM generated_files_mapper_test WHERE id = 1", mapper);
 
         assertThat(row).isNotNull();
         // Confirm the storage_path column (not zip_path or any other alias) is mapped
