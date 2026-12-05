@@ -34,7 +34,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -375,7 +377,10 @@ class DynamicJobLoaderServiceTest {
         RuntimeException failedSaveFailure = new RuntimeException("persisting FAILED failed");
 
         when(jobDefinitionRepository.findById(22L)).thenReturn(Optional.of(entity));
-        when(jobDefinitionRepository.save(entity)).thenThrow(initialFailure).thenThrow(failedSaveFailure);
+        // Every save fails: the LOADING one with initialFailure, the FAILED one with failedSaveFailure.
+        when(jobDefinitionRepository.save(entity)).thenAnswer(invocation -> {
+            throw "LOADING".equals(entity.getLoadStatus()) ? initialFailure : failedSaveFailure;
+        });
 
         JobLoadException thrown = assertThrows(JobLoadException.class, () -> service.loadJob(22L));
 
@@ -389,9 +394,14 @@ class DynamicJobLoaderServiceTest {
         JobDefinitionEntity entity = createEntity(23L, "test-job", true, null);
 
         when(jobDefinitionRepository.findById(23L)).thenReturn(Optional.of(entity));
-        when(jobDefinitionRepository.save(entity))
-                .thenThrow(new RuntimeException("persisting LOADING failed"))
-                .thenReturn(entity);
+        // Only the first LOADING save fails.
+        AtomicBoolean loadingSaveFails = new AtomicBoolean(true);
+        when(jobDefinitionRepository.save(entity)).thenAnswer(invocation -> {
+            if ("LOADING".equals(entity.getLoadStatus()) && loadingSaveFails.getAndSet(false)) {
+                throw new RuntimeException("persisting LOADING failed");
+            }
+            return entity;
+        });
 
         try (MockedConstruction<DynamicJobClassLoader> mocked = mockConstruction(
                 DynamicJobClassLoader.class,
@@ -682,9 +692,16 @@ class DynamicJobLoaderServiceTest {
                 new DataIntegrityViolationException("fk_job_executions_audit_job_definition_id");
 
         when(jobDefinitionRepository.findById(49L)).thenReturn(Optional.of(entity));
-        // No history at the guard; an execution on another instance writes it before the commit.
-        when(jobExecutionAuditRepository.existsByJobDefinitionId(49L)).thenReturn(false, true);
-        doThrow(failure).when(jobDefinitionRepository).deleteById(49L);
+        // No history at the guard; an execution on another instance writes it before the commit, so the
+        // delete hits the foreign key and the history is visible from then on.
+        AtomicBoolean historyWritten = new AtomicBoolean();
+        when(jobExecutionAuditRepository.existsByJobDefinitionId(49L)).thenAnswer(invocation -> historyWritten.get());
+        doAnswer(invocation -> {
+                    historyWritten.set(true);
+                    throw failure;
+                })
+                .when(jobDefinitionRepository)
+                .deleteById(49L);
 
         JobDeleteConflictException thrown =
                 assertThrows(JobDeleteConflictException.class, () -> service.deleteJob(49L));
@@ -712,10 +729,20 @@ class DynamicJobLoaderServiceTest {
         RuntimeException readFailure = new RuntimeException("database unreachable");
 
         when(jobDefinitionRepository.findById(50L)).thenReturn(Optional.of(entity));
-        when(jobExecutionAuditRepository.existsByJobDefinitionId(50L))
-                .thenReturn(false)
-                .thenThrow(readFailure);
-        doThrow(failure).when(jobDefinitionRepository).deleteById(50L);
+        // The guard finds no history; once the delete fails, the history re-check cannot reach the database.
+        AtomicBoolean deleteFailed = new AtomicBoolean();
+        when(jobExecutionAuditRepository.existsByJobDefinitionId(50L)).thenAnswer(invocation -> {
+            if (deleteFailed.get()) {
+                throw readFailure;
+            }
+            return false;
+        });
+        doAnswer(invocation -> {
+                    deleteFailed.set(true);
+                    throw failure;
+                })
+                .when(jobDefinitionRepository)
+                .deleteById(50L);
 
         DataIntegrityViolationException thrown =
                 assertThrows(DataIntegrityViolationException.class, () -> service.deleteJob(50L));
@@ -801,6 +828,30 @@ class DynamicJobLoaderServiceTest {
         Path stored = tempDir.resolve(jobName + "-" + NEW_VERSION + "-0a1b2c3d.jar");
         Files.write(stored, new byte[] {1});
         return new JarUploadService.StoredJar(stored, "new-checksum");
+    }
+
+    /**
+     * Stubs the definition row for a replace whose update fails. {@code findById} returns {@code entity} until the
+     * service saves the definition pointing at {@code newJar}; that save throws {@code failure}, and from then on
+     * {@code findById} returns {@code rowAfterFailure}. The stubs depend on what is saved, not on how many times the
+     * repository is called.
+     */
+    private void stubReplacementUpdateFails(
+            JobDefinitionEntity entity,
+            JarUploadService.StoredJar newJar,
+            RuntimeException failure,
+            Supplier<Optional<JobDefinitionEntity>> rowAfterFailure) {
+        AtomicBoolean failed = new AtomicBoolean();
+        when(jobDefinitionRepository.findById(entity.getId()))
+                .thenAnswer(invocation -> failed.get() ? rowAfterFailure.get() : Optional.of(entity));
+        when(jobDefinitionRepository.save(any(JobDefinitionEntity.class))).thenAnswer(invocation -> {
+            JobDefinitionEntity saved = invocation.getArgument(0);
+            if (newJar.path().toString().equals(saved.getJarFilePath())) {
+                failed.set(true);
+                throw failure;
+            }
+            return saved;
+        });
     }
 
     private void stubSaveReturnsArgument() {
@@ -1018,20 +1069,14 @@ class DynamicJobLoaderServiceTest {
         JarUploadService.StoredJar newJar = storedReplacement("replace-db-failure-job");
         DataIntegrityViolationException failure = new DataIntegrityViolationException("db down");
 
-        // The last read is the re-read after the failure: the rolled-back row keeps the current JAR.
-        when(jobDefinitionRepository.findById(64L))
-                .thenReturn(
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(createEntity(64L, "replace-db-failure-job", true, LoadResult.UNLOADED)));
+        // After the failure the rolled-back row keeps the current JAR.
+        stubReplacementUpdateFails(
+                entity,
+                newJar,
+                failure,
+                () -> Optional.of(createEntity(64L, "replace-db-failure-job", true, LoadResult.UNLOADED)));
         when(jobRepository.findRunningJobExecutions("replace-db-failure-job")).thenReturn(Collections.emptySet());
         when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
-        // First save persists the unload; the second one is the replacement update.
-        when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0))
-                .thenThrow(failure);
 
         DataIntegrityViolationException thrown = assertThrows(
                 DataIntegrityViolationException.class,
@@ -1060,20 +1105,11 @@ class DynamicJobLoaderServiceTest {
         JobDefinitionEntity committed = createEntity(66L, "replace-commit-unknown-job", true, LoadResult.UNLOADED);
         committed.setJarFilePath(newJar.path().toString());
 
-        // The last read is the re-read after the failure: the commit reached the database.
-        when(jobDefinitionRepository.findById(66L))
-                .thenReturn(
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(committed));
+        // After the failure the row shows that the commit reached the database.
+        stubReplacementUpdateFails(entity, newJar, failure, () -> Optional.of(committed));
         when(jobRepository.findRunningJobExecutions("replace-commit-unknown-job"))
                 .thenReturn(Collections.emptySet());
         when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
-        when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0))
-                .thenThrow(failure);
 
         TransientDataAccessResourceException thrown = assertThrows(
                 TransientDataAccessResourceException.class,
@@ -1104,19 +1140,10 @@ class DynamicJobLoaderServiceTest {
         TransientDataAccessResourceException failure =
                 new TransientDataAccessResourceException("connection lost during commit");
 
-        // The last read is the re-read after the failure: the definition no longer exists.
-        when(jobDefinitionRepository.findById(68L))
-                .thenReturn(
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.of(entity),
-                        Optional.empty());
+        // After the failure the definition no longer exists.
+        stubReplacementUpdateFails(entity, newJar, failure, Optional::empty);
         when(jobRepository.findRunningJobExecutions("replace-gone-job")).thenReturn(Collections.emptySet());
         when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
-        when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0))
-                .thenThrow(failure);
 
         assertThrows(
                 TransientDataAccessResourceException.class,
@@ -1138,16 +1165,12 @@ class DynamicJobLoaderServiceTest {
         TransientDataAccessResourceException readFailure =
                 new TransientDataAccessResourceException("database unreachable");
 
-        // The last read is the re-read after the failure, and it fails too.
-        when(jobDefinitionRepository.findById(67L))
-                .thenReturn(Optional.of(entity), Optional.of(entity), Optional.of(entity))
-                .thenReturn(Optional.of(entity))
-                .thenThrow(readFailure);
+        // After the failure the definition cannot be read either.
+        stubReplacementUpdateFails(entity, newJar, failure, () -> {
+            throw readFailure;
+        });
         when(jobRepository.findRunningJobExecutions("replace-reread-fails-job")).thenReturn(Collections.emptySet());
         when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
-        when(jobDefinitionRepository.save(any(JobDefinitionEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0))
-                .thenThrow(failure);
 
         TransientDataAccessResourceException thrown = assertThrows(
                 TransientDataAccessResourceException.class,
