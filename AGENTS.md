@@ -39,9 +39,10 @@ requires it.
   changing existing applied migrations.
 - Do not commit credentials, tokens, local environment files, generated build output, or plugin
   JARs.
-- Format `fr-batch-service` Java code with `./mvnw spotless:apply` (Palantir Java Format, 120
-  columns). `./mvnw verify` fails on unformatted code. Keep UI formatting consistent with existing
-  Svelte/TypeScript code.
+- Format Java code with Palantir Java Format (120 columns) through Spotless: run
+  `./mvnw spotless:apply` in `fr-batch-service/`, and `./mvnw -f ../<module>/pom.xml spotless:apply`
+  from there for `batch-job-api` and each plugin. Builds fail on unformatted code. Keep UI
+  formatting consistent with existing Svelte/TypeScript code.
 - Update `RUNNING_LOCALLY.md` or module README files when setup, ports, API behavior, or
   plugin-loading workflows change.
 

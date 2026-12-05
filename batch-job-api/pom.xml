@@ -19,6 +19,8 @@
 
   <properties>
     <java.version>21</java.version>
+    <spotless.version>2.43.0</spotless.version>
+    <palantir-java-format.version>2.103.0</palantir-java-format.version>
   </properties>
 
   <dependencies>
@@ -49,6 +51,35 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
           <release>${java.version}</release>
+        </configuration>
+      </plugin>
+      <!-- Java formatting: Palantir Java Format (120 columns) through Spotless, as in fr-batch-service.
+           Run `spotless:apply` to format; `spotless:check` fails the build on unformatted code. -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless.version}</version>
+        <executions>
+          <execution>
+            <id>spotless-check</id>
+            <phase>compile</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <java>
+            <includes>
+              <include>src/main/java/**/*.java</include>
+              <include>src/test/java/**/*.java</include>
+            </includes>
+            <palantirJavaFormat>
+              <version>${palantir-java-format.version}</version>
+              <style>PALANTIR</style>
+              <formatJavadoc>false</formatJavadoc>
+            </palantirJavaFormat>
+          </java>
         </configuration>
       </plugin>
     </plugins>

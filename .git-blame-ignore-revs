@@ -3,3 +3,6 @@
 
 # style(fr-batch-service): reformat Java sources with Palantir Java Format (#143)
 4c744b212bb505a46e71bdd12e01371282525425
+
+# style(plugins): reformat Java sources with Palantir Java Format (#148)
+62b1f4846ea14e3298b64e52bf1d9b11ebf3e03c
