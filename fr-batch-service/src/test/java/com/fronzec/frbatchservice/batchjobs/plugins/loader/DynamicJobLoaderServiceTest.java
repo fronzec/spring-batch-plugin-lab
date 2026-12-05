@@ -521,6 +521,7 @@ class DynamicJobLoaderServiceTest {
     JobUnloadConflictException ex =
         assertThrows(JobUnloadConflictException.class, () -> service.unloadJob(9L, false));
     assertTrue(ex.getMessage().contains("running execution"));
+    assertTrue(ex.getMessage().contains("force=true"), ex.getMessage());
     verify(pluginRegistryService, never()).unregisterDynamicPlugin(any());
   }
 
@@ -998,9 +999,13 @@ class DynamicJobLoaderServiceTest {
     // The new JAR is validated and stored before the unload rejects the running executions.
     when(jarUploadService.storeReplacementJar(any(), any(), any(), any())).thenReturn(newJar);
 
-    assertThrows(
-        JobUnloadConflictException.class,
-        () -> service.replaceJar(62L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
+    JobUnloadConflictException conflict =
+        assertThrows(
+            JobUnloadConflictException.class,
+            () -> service.replaceJar(62L, replacementUpload, NEW_VERSION, NEW_MAIN_CLASS));
+    assertTrue(conflict.getMessage().contains("running execution"), conflict.getMessage());
+    assertTrue(conflict.getMessage().contains("wait"), conflict.getMessage());
+    assertFalse(conflict.getMessage().contains("force"), conflict.getMessage());
 
     verifyNoInteractions(transactionManager);
     verify(jarUploadService, never()).autoApproveIfEnabled(any());
@@ -1021,6 +1026,7 @@ class DynamicJobLoaderServiceTest {
     assertEquals(AuditEvent.FAILURE, replaced.outcome());
     assertTrue(replaced.details().contains("id=62"), replaced.details());
     assertTrue(replaced.details().contains("running execution"), replaced.details());
+    assertFalse(replaced.details().contains("force"), replaced.details());
     assertTrue(replaced.details().contains("Nothing was changed"), replaced.details());
     assertTrue(replaced.details().contains(newJar.path() + " was deleted"), replaced.details());
   }
