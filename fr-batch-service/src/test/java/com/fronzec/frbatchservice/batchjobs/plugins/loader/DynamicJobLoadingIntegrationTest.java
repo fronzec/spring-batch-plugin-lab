@@ -437,14 +437,14 @@ class DynamicJobLoadingIntegrationTest {
         .andExpect(jsonPath("$[2].display_name").value("Dynamic Test Plugin"));
   }
 
-  /* ── 11. DELETE while an execution is running → 409, nothing deleted or unregistered ── */
+  /* ── 11. DELETE, JAR replace, and unload while an execution is running → 409 ─────── */
 
   @Test
   @Order(11)
-  void deleteWithRunningExecution_returnsConflict_andKeepsPluginRowAndJar() throws Exception {
+  void runningExecution_rejectsDeleteReplaceAndUnload_andKeepsPluginRowAndJar() throws Exception {
     // A STARTING execution counts as running for JobRepository.findRunningJobExecutions.
     // Creating it through the repository, without launching the job, keeps the test free of
-    // timing and writes no execution history, so the running-execution guard rejects the DELETE.
+    // timing and writes no execution history, so the running-execution guard rejects each call.
     if (!pluginRegistryService.getRegisteredJobNames().contains(JOB_NAME)) {
       loaderService.loadJob(definitionId);
     }
@@ -474,8 +474,33 @@ class DynamicJobLoadingIntegrationTest {
           .andExpect(jsonPath("$.timestamp").exists())
           .andExpect(jsonPath("$.path").value(JOBS_BASE + "/definitions/" + definitionId));
 
+      // The replace endpoint has no force parameter, so its conflict must not suggest one.
+      mockMvc
+          .perform(
+              multipart(HttpMethod.PUT, JOBS_BASE + "/definitions/" + definitionId + "/jar")
+                  .file(replacementJar())
+                  .param("version", REPLACEMENT_VERSION)
+                  .param("mainClassName", MAIN_CLASS))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.status").value(409))
+          .andExpect(jsonPath("$.error").value("Conflict"))
+          .andExpect(jsonPath("$.message").value(containsString("running execution")))
+          .andExpect(jsonPath("$.message").value(containsString("wait")))
+          .andExpect(jsonPath("$.message").value(not(containsString("force"))))
+          .andExpect(
+              jsonPath("$.path").value(JOBS_BASE + "/definitions/" + definitionId + "/jar"));
+
+      // The unload endpoint does accept force, so its conflict keeps pointing at it.
+      mockMvc
+          .perform(post(JOBS_BASE + "/definitions/" + definitionId + "/unload"))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.message").value(containsString("running execution")))
+          .andExpect(jsonPath("$.message").value(containsString("force=true")));
+
       JobDefinitionEntity kept = jobDefinitionRepository.findById(definitionId).orElseThrow();
       assertThat(kept.getLoadStatus()).isEqualTo(LoadResult.LOADED);
+      assertThat(kept.getVersion()).isEqualTo(VERSION);
+      assertThat(Path.of(kept.getJarFilePath())).isEqualTo(storedJar);
       assertThat(storedJar).exists();
       assertThat(pluginRegistryService.getRegisteredJobNames()).contains(JOB_NAME);
     } finally {

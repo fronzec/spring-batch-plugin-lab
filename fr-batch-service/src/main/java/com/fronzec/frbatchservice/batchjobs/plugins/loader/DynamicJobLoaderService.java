@@ -678,7 +678,8 @@ public class DynamicJobLoaderService {
    * stores the new JAR through {@link JarUploadService#storeReplacementJar} under a unique file
    * name, so the current JAR is never overwritten and a rejected JAR never touches the plugin.
    * It then unloads the plugin without force, so running executions reject the replacement with
-   * {@link JobUnloadConflictException}; the new JAR is discarded and nothing else changes. One
+   * {@link JobUnloadConflictException}, whose message says to wait for them to finish; the new JAR
+   * is discarded and nothing else changes. One
    * database transaction updates the JAR path, checksum, version, and main class, resets the
    * approval to {@code PENDING} (clearing the approver), and keeps the definition {@code
    * UNLOADED}; {@code enabled} is unchanged. After commit, the previous JAR is deleted and then
@@ -744,7 +745,17 @@ public class DynamicJobLoaderService {
     try {
       // Validate and store first so a rejected JAR never unloads a working plugin.
       storedJar = jarUploadService.storeReplacementJar(file, jobName, version, mainClassName);
-      doUnloadJob(definitionId, false, () -> unregistered[0] = true);
+      try {
+        doUnloadJob(definitionId, false, () -> unregistered[0] = true);
+      } catch (JobUnloadConflictException conflict) {
+        // The unload message points at force, which replace does not offer.
+        throw new JobUnloadConflictException(
+            "Job \""
+                + jobName
+                + "\" has running execution(s), so its JAR cannot be replaced; wait for them to"
+                + " finish, then retry.",
+            conflict);
+      }
       unloaded = true;
       StoredJar newJar = storedJar;
       updated =
