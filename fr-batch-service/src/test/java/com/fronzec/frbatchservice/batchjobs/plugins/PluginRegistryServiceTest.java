@@ -346,4 +346,33 @@ class PluginRegistryServiceTest {
             logger.detachAppender(appender);
         }
     }
+
+    @Test
+    void registerAll_nonAbstractJob_registersUnauditedWithWarning() throws Exception {
+        Job job = stubJob("staticCustomJob");
+        BatchJobPlugin plugin = stubPlugin("staticCustomJob", job);
+        Logger logger = (Logger) LoggerFactory.getLogger(PluginRegistryService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            PluginRegistryService service = new PluginRegistryService(
+                    List.of(plugin), jobRegistry, jobRepository, transactionManager,
+                    applicationContext, jobDefinitionRepository, auditListener);
+            service.registerAll();
+
+            verify(jobRegistry).register(job);
+            assertTrue(service.getRegisteredJobNames().contains("staticCustomJob"));
+            assertTrue(service.getPlugin("staticCustomJob").isPresent());
+            assertTrue(
+                    appender.list.stream()
+                            .anyMatch(event -> event.getLevel() == Level.WARN
+                                    && event.getFormattedMessage().contains("staticCustomJob")
+                                    && event.getFormattedMessage().contains(job.getClass().getName())),
+                    "a WARN naming the job and its class should be logged");
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
 }
