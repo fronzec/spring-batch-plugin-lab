@@ -26,6 +26,9 @@ requires it.
 - Use Java 21 and Node 22 (pinned in `.mise.toml`).
 - Install the shared API before building dependents: `task deps`.
 - Run backend checks from `fr-batch-service/`: `./mvnw test` and `./mvnw verify` as appropriate.
+  The Spring context tests run on MySQL in a Testcontainers-managed container, so they need a
+  running Docker engine. For Podman, set the variables in the
+  [Testcontainers Podman guide](https://java.testcontainers.org/supported_docker_environment/#podman).
 - Run UI checks from `batch-ops-ui/`: `npm run check`, `npm test`, and `npm run build` as
   appropriate.
 - Prefer `Taskfile.yml` tasks for local stack workflows (`task doctor`, `task up`, `task backend`,

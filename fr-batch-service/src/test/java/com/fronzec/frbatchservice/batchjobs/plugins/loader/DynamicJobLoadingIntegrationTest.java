@@ -20,6 +20,7 @@ import com.fronzec.frbatchservice.batchjobs.plugins.repository.JobExecutionAudit
 import com.fronzec.frbatchservice.batchjobs.plugins.util.ChecksumUtil;
 import com.fronzec.frbatchservice.restclients.ApiClient;
 import com.fronzec.frbatchservice.restclients.DataCalculatedResponse;
+import com.fronzec.frbatchservice.testsupport.MySqlIntegrationTest;
 import com.fronzec.frbatchservice.web.SingleJobDataRequest;
 import java.io.*;
 import java.math.BigDecimal;
@@ -62,9 +63,10 @@ import org.springframework.web.context.WebApplicationContext;
  * <p>Uses a pre-compiled {@code DynamicTestPlugin} whose {@code .class} files are packaged into a
  * JAR at test-runtime and uploaded through the real {@code /jobs/upload} multipart endpoint.
  *
- * <p>Uses {@code @TestInstance(PER_CLASS)} so that {@code @AfterAll} can access autowired beans
- * for cleanup. This prevents H2 in-memory DB leakage ({@code DB_CLOSE_DELAY=-1}) across test
- * classes.
+ * <p>Uses {@code @TestInstance(PER_CLASS)} so that {@code @BeforeAll} can package the test JARs
+ * once for the whole ordered chain. {@link MySqlIntegrationTest} empties the database before the
+ * class runs, and {@code @DirtiesContext} discards the context afterwards, together with the
+ * dynamic plugin this class registers in it.
  *
  * <p>The tests share one definition and run in {@code @Order}. Order values leave gaps of 10, so a
  * new test fits between two existing ones without renumbering. Comments refer to other tests by
@@ -72,6 +74,7 @@ import org.springframework.web.context.WebApplicationContext;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @ActiveProfiles("test")
+@MySqlIntegrationTest
 // Disable auto-approval so this suite exercises the real manual lifecycle
 // (upload -> enable -> approve -> load), including the explicit approve endpoint.
 @TestPropertySource(properties = "app.plugins.approval.auto-approve=false")
@@ -182,23 +185,7 @@ class DynamicJobLoadingIntegrationTest {
 
     @AfterAll
     void tearDown() {
-        // Clean up the DB: unregister dynamic plugin and delete the definition
-        // to prevent H2 in-memory DB leakage (DB_CLOSE_DELAY=-1) to other test classes.
-        try {
-            if (definitionId != null && jobDefinitionRepository.existsById(definitionId)) {
-                var entity = jobDefinitionRepository.findById(definitionId);
-                entity.ifPresent(e -> {
-                    try {
-                        pluginRegistryService.unregisterDynamicPlugin(e.getJobName());
-                    } catch (Exception ignored) {
-                        // best-effort
-                    }
-                    jobDefinitionRepository.delete(e);
-                });
-            }
-        } catch (Exception ignored) {
-            // best-effort cleanup
-        }
+        // Database rows are emptied before the next class by MySqlIntegrationTest.
         // Clean up uploaded and replacement JARs in the plugin storage directory
         Path jarDir = Path.of("./target/test-plugins/jars/");
         if (Files.isDirectory(jarDir)) {

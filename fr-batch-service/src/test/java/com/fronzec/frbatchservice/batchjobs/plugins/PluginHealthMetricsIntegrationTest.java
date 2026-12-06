@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fronzec.frbatchservice.batchjobs.plugins.health.PluginHealthIndicator;
 import com.fronzec.frbatchservice.batchjobs.plugins.metrics.PluginMetrics;
+import com.fronzec.frbatchservice.testsupport.MySqlIntegrationTest;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
  */
 @SpringBootTest
 @ActiveProfiles("test")
+@MySqlIntegrationTest
 class PluginHealthMetricsIntegrationTest {
 
     @Autowired
