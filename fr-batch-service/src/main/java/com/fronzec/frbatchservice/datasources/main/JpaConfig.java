@@ -1,20 +1,16 @@
 /* 2024 */
 package com.fronzec.frbatchservice.datasources.main;
 
-import com.fronzec.frbatchservice.datasources.DataSourcesConfig;
-import com.fronzec.frbatchservice.datasources.DatasourceConfigNode;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.Properties;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
@@ -27,26 +23,16 @@ public class JpaConfig {
 
     private final Logger logger = LoggerFactory.getLogger(JpaConfig.class);
 
-    @Autowired
-    DataSourcesConfig dataSourcesConfig;
-
+    /**
+     * Builds the application datasource from the {@code datasources.main.*} keys, which every profile sets: the
+     * {@code production} profile fills them from the {@code DB_*} environment variables.
+     *
+     * @return the Hikari connection pool for the main database
+     */
     @Bean(name = "dataSource")
-    @Profile({"production"})
-    public DataSource mainDatasourceProduction() {
-        logger.info("Using production datasource [main]");
-        String host;
-        String password;
-        String configKey = "main";
-        DatasourceConfigNode config = dataSourcesConfig.getConfigs().get(configKey);
-        host = System.getenv(config.host());
-        password = System.getenv(config.password());
-        return dataSourcesConfig.buildDatasource(config, host, password);
-    }
-
-    @Bean(name = "dataSource")
-    @ConfigurationProperties(prefix = "datasources.main") // NOTE for local development we access directly to the keys
-    public DataSource mainDatasourceDevelopment() {
-        logger.info("Using development datasource [main]");
+    @ConfigurationProperties(prefix = "datasources.main")
+    public DataSource mainDatasource() {
+        logger.info("Using datasource [main]");
         return DataSourceBuilder.create().type(HikariDataSource.class).build();
     }
 

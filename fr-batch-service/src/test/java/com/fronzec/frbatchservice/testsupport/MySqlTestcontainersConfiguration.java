@@ -35,6 +35,15 @@ public class MySqlTestcontainersConfiguration {
                 .migrate();
     }
 
+    /**
+     * Returns the shared, already migrated container, for tests that wire the datasource themselves.
+     *
+     * @return the running MySQL container
+     */
+    public static MySQLContainer container() {
+        return MYSQL;
+    }
+
     @Bean
     DynamicPropertyRegistrar mysqlDatasourceProperties() {
         return registry -> {

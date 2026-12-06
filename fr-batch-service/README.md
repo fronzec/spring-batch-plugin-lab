@@ -50,6 +50,25 @@ user, empty password) and runs Flyway migrations automatically at startup.
 For the full setup — starting MySQL, seeding data, building and loading plugins, and running the UI
 — see the root [RUNNING_LOCALLY.md](../RUNNING_LOCALLY.md).
 
+### Run with the production profile
+
+```bash
+java -jar target/fr-batch-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=production
+```
+
+The `production` profile reads its configuration from these environment variables:
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | Yes | MySQL server and database (`jdbc:mysql://DB_HOST:DB_PORT/DB_NAME`) |
+| `DB_USERNAME`, `DB_PASSWORD` | Yes | Database credentials |
+| `APP_SECURITY_ADMIN_PASSWORD`, `APP_SECURITY_VIEWER_PASSWORD` | Yes | `{bcrypt}`-prefixed password hashes for the two users |
+| `APP_SECURITY_ADMIN_USER`, `APP_SECURITY_VIEWER_USER` | No | User names, `admin` and `viewer` by default |
+
+Plugin JARs are stored in `/data/plugins/jars`; mount a volume there. The profile does not create
+the database schema yet (see
+[#156](https://github.com/fronzec/spring-batch-plugin-lab/issues/156)).
+
 ## How to develop
 
 See [AGENTS.md](AGENTS.md) for coding standards and development guidelines.
