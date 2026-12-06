@@ -121,9 +121,10 @@
             <version>2.21.7</version>
         </dependency>
 
+        <!-- Spring context tests run on MySQL in a Testcontainers-managed container (#139) -->
         <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- https://mvnrepository.com/artifact/mysql/mysql-connector-java -->

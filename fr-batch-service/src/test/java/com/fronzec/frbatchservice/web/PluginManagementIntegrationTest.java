@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fronzec.frbatchservice.batchjobs.plugins.entity.JobDefinitionEntity;
 import com.fronzec.frbatchservice.batchjobs.plugins.repository.JobDefinitionRepository;
+import com.fronzec.frbatchservice.testsupport.MySqlIntegrationTest;
 import com.fronzec.frbatchservice.web.dto.ErrorResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -37,8 +38,8 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * End-to-end integration tests for the plugin management REST API.
  *
- * <p>Validates the full upload-list-get-update-delete lifecycle against an
- * in-memory H2 database using MockMvc. Also exercises every handler in
+ * <p>Validates the full upload-list-get-update-delete lifecycle against MySQL (see
+ * {@link MySqlIntegrationTest}) using MockMvc. Also exercises every handler in
  * {@link GlobalExceptionHandler} where feasible in the MockMvc layer.
  *
  * <p>Tests are ordered via {@link Order} to build on each other: upload first,
@@ -50,6 +51,7 @@ import org.springframework.web.context.WebApplicationContext;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.MOCK)
 @ActiveProfiles("test")
+@MySqlIntegrationTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class PluginManagementIntegrationTest {
@@ -94,13 +96,6 @@ class PluginManagementIntegrationTest {
                 filename,
                 MediaType.APPLICATION_OCTET_STREAM_VALUE,
                 createMinimalJarBytes("META-INF/MANIFEST.MF"));
-    }
-
-    @BeforeEach
-    void cleanupCapturedIdAfterDeletion() {
-        // If the entity was already deleted in a prior run's test, reset the captured ID.
-        // (The @DirtiesContext AFTER_CLASS means the DB is not reset between tests,
-        // but a re-run may leave stale IDs.)
     }
 
     // ─── happy path: upload ────────────────────────────────────────────────────

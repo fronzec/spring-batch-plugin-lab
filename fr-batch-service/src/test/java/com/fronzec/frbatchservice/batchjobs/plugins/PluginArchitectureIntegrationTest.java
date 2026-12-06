@@ -22,6 +22,7 @@ import com.fronzec.frbatchservice.personv2.PersonV2Repository;
 import com.fronzec.frbatchservice.personv2.PersonsV2Entity;
 import com.fronzec.frbatchservice.restclients.ApiClient;
 import com.fronzec.frbatchservice.restclients.DataCalculatedResponse;
+import com.fronzec.frbatchservice.testsupport.MySqlIntegrationTest;
 import com.fronzec.frbatchservice.web.SingleJobDataRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,8 +44,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Integration test proving the plugin architecture wiring end-to-end against an in-memory H2
- * database.
+ * Integration test proving the plugin architecture wiring end-to-end against MySQL (see
+ * {@link MySqlIntegrationTest}).
  *
  * <p>Uses {@code @ActiveProfiles("test")} to avoid the production datasource bean. Job step
  * execution may fail due to missing CSV fixture (sample-persons-1k.csv is not on the test
@@ -53,6 +54,7 @@ import org.springframework.web.context.WebApplicationContext;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @ActiveProfiles("test")
+@MySqlIntegrationTest
 class PluginArchitectureIntegrationTest {
 
     @Autowired
@@ -91,10 +93,7 @@ class PluginArchitectureIntegrationTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
 
-        // The test datasource is a single in-memory H2 (jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1)
-        // shared across every test class in the Surefire fork. Other integration tests upload
-        // and leave enabled JobDefinitions behind, which would leak into the /jobs/plugins
-        // assertions here. Clear that DB-side state so this test runs against a known baseline:
+        // Start every test from a known baseline: no uploaded definitions, so /jobs/plugins lists
         // only the two classpath plugins (job1, job2). Delete audit rows first — their FK to
         // job_definitions has no ON DELETE CASCADE; parameter templates cascade on definition delete.
         jobExecutionAuditRepository.deleteAll();
