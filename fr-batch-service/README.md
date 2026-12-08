@@ -72,6 +72,11 @@ The `production` profile reads its configuration from these environment variable
 | `APP_SECURITY_ADMIN_PASSWORD`, `APP_SECURITY_VIEWER_PASSWORD` | Yes | `{bcrypt}`-prefixed password hashes for the two users |
 | `APP_SECURITY_ADMIN_USER`, `APP_SECURITY_VIEWER_USER` | No | User names, `admin` and `viewer` by default |
 
+If either password variable is unset, empty, or lacks a known `{id}` prefix (for example a bcrypt
+hash without its `{bcrypt}` prefix), the service refuses to start and the error names the variable
+to set. A value with a valid prefix but a malformed hash is not detected at startup: the service
+starts, and that user cannot sign in.
+
 Plugin JARs are stored in `/data/plugins/jars`; mount a volume there. The schema is created at
 startup by the Flyway migrations (see [Database schema](#database-schema)).
 
