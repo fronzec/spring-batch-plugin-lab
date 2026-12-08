@@ -3,12 +3,14 @@ package com.fronzec.frbatchservice.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.Authentication;
@@ -22,7 +24,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * password stops the startup.
  *
  * <p>Loads only the security configuration, through {@link ConfigDataApplicationContextInitializer}, so no database is
- * needed. The variables are supplied as property values; a variable left out stands for one that is unset.
+ * needed. The variables are supplied as a property source that keeps each value exactly as given, as the environment
+ * would, so a whitespace-only value is not trimmed; a variable left out stands for one that is unset.
  */
 class ProductionSecurityCredentialsTest {
 
@@ -33,17 +36,25 @@ class ProductionSecurityCredentialsTest {
 
     private static final String VIEWER_VARIABLE = "APP_SECURITY_VIEWER_PASSWORD";
 
-    private static WebApplicationContextRunner productionRunner(String... variables) {
+    /** Start of the error for a missing or blank password. */
+    private static final String NOT_SET = "is not set";
+
+    /** Start of the error for a password the encoder cannot read. */
+    private static final String NOT_READABLE = "is not a password hash the password encoder can read";
+
+    private static WebApplicationContextRunner productionRunner(Map<String, Object> variables) {
         return new WebApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
+                .withInitializer(context -> context.getEnvironment()
+                        .getPropertySources()
+                        .addFirst(new MapPropertySource("environmentVariables", variables)))
                 .withUserConfiguration(SecurityConfig.class)
-                .withPropertyValues("spring.profiles.active=production")
-                .withPropertyValues(variables);
+                .withPropertyValues("spring.profiles.active=production");
     }
 
     @Test
     void startsWithBothHashesAndBothUsersSignIn() {
-        productionRunner(ADMIN_VARIABLE + "=" + PASSWORD_HASH, VIEWER_VARIABLE + "=" + PASSWORD_HASH)
+        productionRunner(Map.of(ADMIN_VARIABLE, PASSWORD_HASH, VIEWER_VARIABLE, PASSWORD_HASH))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(signIn(context, "admin", "secret").getAuthorities())
@@ -59,37 +70,37 @@ class ProductionSecurityCredentialsTest {
 
     @Test
     void failsWhenTheAdminPasswordIsUnset() {
-        productionRunner(VIEWER_VARIABLE + "=" + PASSWORD_HASH)
-                .run(context -> assertFailsNaming(context, ADMIN_VARIABLE));
+        productionRunner(Map.of(VIEWER_VARIABLE, PASSWORD_HASH))
+                .run(context -> assertFailsNaming(context, ADMIN_VARIABLE, NOT_SET));
     }
 
     @Test
     void failsWhenTheViewerPasswordIsUnset() {
-        productionRunner(ADMIN_VARIABLE + "=" + PASSWORD_HASH)
-                .run(context -> assertFailsNaming(context, VIEWER_VARIABLE));
+        productionRunner(Map.of(ADMIN_VARIABLE, PASSWORD_HASH))
+                .run(context -> assertFailsNaming(context, VIEWER_VARIABLE, NOT_SET));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "   "})
     void failsWhenTheAdminPasswordIsBlank(String blank) {
-        productionRunner(ADMIN_VARIABLE + "=" + blank, VIEWER_VARIABLE + "=" + PASSWORD_HASH)
-                .run(context -> assertFailsNaming(context, ADMIN_VARIABLE));
+        productionRunner(Map.of(ADMIN_VARIABLE, blank, VIEWER_VARIABLE, PASSWORD_HASH))
+                .run(context -> assertFailsNaming(context, ADMIN_VARIABLE, NOT_SET));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "   "})
     void failsWhenTheViewerPasswordIsBlank(String blank) {
-        productionRunner(ADMIN_VARIABLE + "=" + PASSWORD_HASH, VIEWER_VARIABLE + "=" + blank)
-                .run(context -> assertFailsNaming(context, VIEWER_VARIABLE));
+        productionRunner(Map.of(ADMIN_VARIABLE, PASSWORD_HASH, VIEWER_VARIABLE, blank))
+                .run(context -> assertFailsNaming(context, VIEWER_VARIABLE, NOT_SET));
     }
 
     @ParameterizedTest
     @ValueSource(
             strings = {"secret", "$2y$10$r9rr9rc.6NdjRX4FsSJ.5.qFGa8qJ.HeXRCNGXZO6qL.N.P6RlsuW", "{unknown}secret"})
     void failsWhenAPasswordIsNotAnEncodedHash(String password) {
-        productionRunner(ADMIN_VARIABLE + "=" + PASSWORD_HASH, VIEWER_VARIABLE + "=" + password)
+        productionRunner(Map.of(ADMIN_VARIABLE, PASSWORD_HASH, VIEWER_VARIABLE, password))
                 .run(context -> {
-                    assertFailsNaming(context, VIEWER_VARIABLE);
+                    assertFailsNaming(context, VIEWER_VARIABLE, NOT_READABLE);
                     assertThat(context.getStartupFailure())
                             .rootCause()
                             .message()
@@ -102,12 +113,16 @@ class ProductionSecurityCredentialsTest {
         new WebApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .withUserConfiguration(SecurityConfig.class)
-                .run(context -> assertFailsNaming(context, ADMIN_VARIABLE));
+                .run(context -> assertFailsNaming(context, ADMIN_VARIABLE, NOT_SET));
     }
 
-    private static void assertFailsNaming(AssertableWebApplicationContext context, String variable) {
+    private static void assertFailsNaming(AssertableWebApplicationContext context, String variable, String reason) {
         assertThat(context).hasFailed();
-        assertThat(context.getStartupFailure()).rootCause().message().contains(variable);
+        assertThat(context.getStartupFailure())
+                .rootCause()
+                .message()
+                .contains(variable)
+                .contains(reason);
     }
 
     private static Authentication signIn(AssertableWebApplicationContext context, String user, String password) {
