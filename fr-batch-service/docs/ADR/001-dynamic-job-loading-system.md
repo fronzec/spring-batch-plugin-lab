@@ -1264,7 +1264,8 @@ stacked-to-main chain. This completes Phase 5. See PRs #39, #40, #41, #42, #43.
   `PluginRegistryService.getPlugins().size()`,
   `JobDefinitionRepository.countByLoadStatus("FAILED")`, `Path.of(jarDir).toFile().canRead()`;
   returns DOWN if failed > 0 or dir inaccessible; exposed at `/actuator/health/plugins` via
-  `management.endpoint.health.group.plugins.include=pluginHealthIndicator`
+  `management.endpoint.health.group.plugins.include=plugin` (the contributor name drops the
+  `HealthIndicator` suffix)
 - [x] **PluginMetrics** — `@Component` with `@PostConstruct` registering Micrometer counters
   (`plugins_uploaded_total`, `plugins_loaded_total`, `plugins_unloaded_total`), gauge
   (`plugins_loaded`), timers (`plugins_load_duration_seconds`, `plugins_unload_duration_seconds`);
