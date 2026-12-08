@@ -45,7 +45,14 @@ mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 The `local` profile is required. It wires a local MySQL connection (`fr_batch_local` database, root
-user, empty password) and runs Flyway migrations automatically at startup.
+user, empty password).
+
+### Database schema
+
+In every profile, Spring Boot runs the Flyway migrations in `src/main/resources/db/migration` at
+startup, before JPA and Spring Batch use the database. The migrations build the whole schema,
+including the Spring Batch `BATCH_*` tables (`V3`), so Spring Batch never initializes tables itself
+(`spring.batch.jdbc.initialize-schema=never`). The tests build their database the same way.
 
 For the full setup — starting MySQL, seeding data, building and loading plugins, and running the UI
 — see the root [RUNNING_LOCALLY.md](../RUNNING_LOCALLY.md).
@@ -65,9 +72,8 @@ The `production` profile reads its configuration from these environment variable
 | `APP_SECURITY_ADMIN_PASSWORD`, `APP_SECURITY_VIEWER_PASSWORD` | Yes | `{bcrypt}`-prefixed password hashes for the two users |
 | `APP_SECURITY_ADMIN_USER`, `APP_SECURITY_VIEWER_USER` | No | User names, `admin` and `viewer` by default |
 
-Plugin JARs are stored in `/data/plugins/jars`; mount a volume there. The profile does not create
-the database schema yet (see
-[#156](https://github.com/fronzec/spring-batch-plugin-lab/issues/156)).
+Plugin JARs are stored in `/data/plugins/jars`; mount a volume there. The schema is created at
+startup by the Flyway migrations (see [Database schema](#database-schema)).
 
 ## How to develop
 

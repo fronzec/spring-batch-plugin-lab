@@ -161,8 +161,8 @@ cd fr-batch-service
 
 What happens on first run with the `local` profile:
 
-- `FlywayMigrationRunner` (active only in the `local` profile) runs migrations V1–V8, creating all tables.
-- `spring.flyway.enabled=false` in `application-local.properties` keeps Spring's built-in Flyway autoconfigure out of the way.
+- Spring Boot runs the Flyway migrations (V1–V8) at startup, as it does in every profile, creating all tables, the Spring Batch `BATCH_*` tables included. Spring Batch does not initialize any schema itself (`spring.batch.jdbc.initialize-schema=never`).
+- The `local` profile also sets `spring.flyway.baseline-on-migrate=true`, so a database that already has tables but no `flyway_schema_history` is baselined instead of rejected.
 - Uploaded plugins must be **approved** before they can load (see Step 6). Under the `local` profile `AutoApproveConfig` auto-approves each upload (toggle with `app.plugins.approval.auto-approve`); the helper script also approves explicitly, so it works either way.
 - NoOp password encoder is active (plain-text credentials work).
 
