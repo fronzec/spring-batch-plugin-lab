@@ -45,6 +45,12 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableConfigurationProperties(SecurityProperties.class)
 public class SecurityConfig {
 
+    /**
+     * Sample input matched against each stored password to check that the encoder can read it. It must not be empty:
+     * the encoders return {@code false} for an empty input without reading the stored value.
+     */
+    private static final String ENCODER_PROBE = "startup-check";
+
     private final SecurityProperties securityProperties;
 
     public SecurityConfig(SecurityProperties securityProperties) {
@@ -72,19 +78,70 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Builds the admin and viewer users, after checking that each password is set and that the active password
+     * encoder can read it.
+     *
+     * <p>Spring Security would accept a missing or empty password, and a value its encoder cannot read only fails
+     * at sign-in. The service would then start and look healthy while nobody can sign in. The checks turn each of
+     * these cases into a startup failure that names the environment variable the {@code production} profile reads.
+     *
+     * @param passwordEncoder the encoder of the active profile
+     * @return the in-memory users
+     * @throws IllegalStateException if a password is missing, blank, or not readable by {@code passwordEncoder}
+     */
     @Bean
-    public UserDetailsService userDetailsService() {
+    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
         UserDetails admin = User.withUsername(securityProperties.getAdminUser())
-                .password(securityProperties.getAdminPassword())
+                .password(usablePassword(
+                        securityProperties.getAdminPassword(),
+                        "app.security.admin-password",
+                        "APP_SECURITY_ADMIN_PASSWORD",
+                        passwordEncoder))
                 .roles("PLUGIN_ADMIN")
                 .build();
 
         UserDetails viewer = User.withUsername(securityProperties.getViewerUser())
-                .password(securityProperties.getViewerPassword())
+                .password(usablePassword(
+                        securityProperties.getViewerPassword(),
+                        "app.security.viewer-password",
+                        "APP_SECURITY_VIEWER_PASSWORD",
+                        passwordEncoder))
                 .roles("PLUGIN_VIEWER")
                 .build();
 
         return new InMemoryUserDetailsManager(admin, viewer);
+    }
+
+    /**
+     * Returns {@code password} if it is set and {@code passwordEncoder} can read it.
+     *
+     * <p>Matching a sample input against the stored value is how the check asks the encoder: the delegating encoder
+     * of the {@code production} profile throws {@link IllegalArgumentException} for a value without a known
+     * {@code {id}} prefix. The error never includes the value, which may be a real password.
+     *
+     * @param password the configured password, possibly {@code null}
+     * @param property the property the password is bound from
+     * @param variable the environment variable the {@code production} profile reads it from
+     * @param passwordEncoder the encoder of the active profile
+     * @return {@code password}, unchanged
+     * @throws IllegalStateException if the password is missing, blank, or not readable by {@code passwordEncoder}
+     */
+    private static String usablePassword(
+            String password, String property, String variable, PasswordEncoder passwordEncoder) {
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException(("%s is not set. With the production profile, set the %s environment"
+                            + " variable to a {bcrypt} password hash.")
+                    .formatted(property, variable));
+        }
+        try {
+            passwordEncoder.matches(ENCODER_PROBE, password);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(("%s is not a password hash the password encoder can read. With the"
+                            + " production profile, set the %s environment variable to a {bcrypt} password hash.")
+                    .formatted(property, variable));
+        }
+        return password;
     }
 
     /**
