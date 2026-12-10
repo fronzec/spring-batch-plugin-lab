@@ -13,8 +13,8 @@ requires it.
 - `fr-batch-service/` — Spring Boot 4 / Spring Batch 6 host, REST API, Flyway migrations, and
   dynamic JAR loader.
 - `ticket-pdf-job/`, `ticket-bundle-job/`, `fault-tolerant-harvester-job/`,
-  `partitioned-harvester-job/`, `example-payment-job/` — plugin modules, each built on its own
-  from its directory.
+  `partitioned-harvester-job/`, `fuzzy-match-wasm-job/`, `example-payment-job/` — plugin modules,
+  each built on its own from its directory.
 - `plugins-parent/` — shared plugin parent POM; pins the platform versions (via Spring Boot's
   parent, same version as `fr-batch-service`) that every plugin inherits. Bump it together with
   `fr-batch-service` and `batch-job-api` when upgrading Spring Boot.
@@ -24,6 +24,8 @@ requires it.
 ## Toolchains and Commands
 
 - Use Java 21 and Node 22 (pinned in `.mise.toml`).
+- `fuzzy-match-wasm-job` also needs Rust (`cargo`) with the `wasm32-unknown-unknown` target: its Maven
+  build compiles `rust/` to WebAssembly and runs the Rust tests.
 - Install the shared API before building dependents: `task deps`.
 - Run backend checks from `fr-batch-service/`: `./mvnw test` and `./mvnw verify` as appropriate.
   The Spring context tests run on MySQL in a Testcontainers-managed container, so they need a

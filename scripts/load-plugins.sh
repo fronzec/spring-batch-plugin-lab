@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# load-plugins.sh — Build (optional), upload, enable, and load all four plugins.
+# load-plugins.sh — Build (optional), upload, enable, and load all five plugins.
 #
 # Usage:
 #   bash scripts/load-plugins.sh [--build] [--help]
 #
 # Flags:
-#   --build    Build all four plugin JARs before uploading (runs mvn package)
+#   --build    Build all five plugin JARs before uploading (runs mvn package)
 #
 # Environment variables (all optional — defaults shown below):
 #   BASE_URL    Backend base URL   (default: http://localhost:8080/api/batch-service)
@@ -36,7 +36,7 @@ BUILD=false
 # ─── Help ─────────────────────────────────────────────────────────────────────
 usage() {
     printf 'Usage: %s [--build] [--help]\n\n' "$(basename "$0")"
-    printf 'Upload, enable, and load all four plugins into the running backend.\n\n'
+    printf 'Upload, enable, and load all five plugins into the running backend.\n\n'
     printf 'Flags:\n'
     printf '  --build    Build plugin JARs first (mvn package -DskipTests)\n\n'
     printf 'Environment variables:\n'
@@ -116,6 +116,7 @@ declare -a PLUGINS=(
     "ticket-bundle-job|ticket-bundle-job/target/ticket-bundle-job-1.0.0.jar|com.fronzec.plugins.ticketbundle.TicketBundleJobPlugin"
     "fault-tolerant-harvester-job|fault-tolerant-harvester-job/target/fault-tolerant-harvester-job-1.0.0.jar|com.fronzec.plugins.harvester.FaultTolerantHarvesterJobPlugin"
     "partitioned-harvester-job|partitioned-harvester-job/target/partitioned-harvester-job-1.0.0.jar|com.fronzec.plugins.partitionedharvester.PartitionedHarvesterJobPlugin"
+    "fuzzy-match-wasm-job|fuzzy-match-wasm-job/target/fuzzy-match-wasm-job-1.0.0.jar|com.fronzec.plugins.fuzzymatch.FuzzyMatchWasmJobPlugin"
 )
 
 # ─── Optional build ───────────────────────────────────────────────────────────
@@ -126,6 +127,8 @@ if [[ "$BUILD" == "true" ]]; then
         "ticket-bundle-job"
         "fault-tolerant-harvester-job"
         "partitioned-harvester-job"
+        # Needs cargo and the wasm32-unknown-unknown target (see fuzzy-match-wasm-job/README.md).
+        "fuzzy-match-wasm-job"
     )
     for module in "${MODULE_DIRS[@]}"; do
         printf '[INFO]   Building %s ...\n' "$module"

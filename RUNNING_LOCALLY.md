@@ -1,6 +1,6 @@
 # Running the Stack Locally
 
-Everything you need to go from a fresh clone to a fully operational local environment: MySQL running, backend migrated, seeds applied, all four plugins loaded, and the UI showing live data.
+Everything you need to go from a fresh clone to a fully operational local environment: MySQL running, backend migrated, seeds applied, all five plugins loaded, and the UI showing live data.
 
 > **Toolchain:** Runtime and package-management choices, plus alternatives for
 > Java, Node, and Python, are documented in [`TOOLCHAIN.md`](TOOLCHAIN.md).
@@ -52,11 +52,15 @@ tasks below.
 | Node.js | 22 LTS | `node -version` |
 | npm | bundled with Node 22 | `npm -version` |
 | Task (optional) | 3.x | `task --version` |
+| Rust (cargo) + `wasm32-unknown-unknown` target | stable | `cargo --version` and `rustup target list --installed` |
 
 > **Easiest path — [mise](https://mise.jdx.dev):** run `mise install` at the repo root, then activate mise
 > in your shell with `eval "$(mise activate zsh)"` (see `.mise.toml`). This selects the pinned Java 21,
 > Node 22, and Python 3.11; `mise install` alone only downloads them. No manual sdkman/fnm/pyenv setup
 > needed. See [`TOOLCHAIN.md`](TOOLCHAIN.md) for alternatives and package installation guidance.
+>
+> **Rust is needed only to build `fuzzy-match-wasm-job`**, whose processing is Rust compiled to WebAssembly.
+> Install it with [rustup](https://rustup.rs), then add the target: `rustup target add wasm32-unknown-unknown`.
 >
 > **No Maven install needed** — every build uses the bundled wrapper `./fr-batch-service/mvnw`.
 > **No `mysql` client needed** — the seed script execs into the running DB container.
@@ -214,6 +218,7 @@ Seed files applied in order:
 | `10_seed_event_tickets.sql` | V5 (event_tickets, generated_files) | sample event ticket rows |
 | `20_seed_harvest_source.sql` | V7 (harvest_source, harvest_dead_letter) | harvest source configs |
 | `30_seed_usage_record.sql` | V8 (usage_record, billing_charge) | usage and billing samples |
+| `40_seed_fuzzy_match_pair.sql` | V9 (fuzzy_match_pair) | text pairs: likely duplicates, different entities, and missing texts |
 
 > Do **not** run `00_create_schema.sql` — that file is superseded by Flyway and will conflict with existing tables.
 
@@ -232,13 +237,14 @@ on first upload**. There is no manual `mkdir` step and no machine-specific path 
 
 ## Step 5 — Build the Plugin JARs
 
-Each plugin is a separate Maven module. Build all four fat JARs with the wrapper (no system Maven needed):
+Each plugin is a separate Maven module. Build all five fat JARs with the wrapper (no system Maven needed):
 
 ```bash
 ./fr-batch-service/mvnw -B package -f ticket-pdf-job/pom.xml -DskipTests
 ./fr-batch-service/mvnw -B package -f ticket-bundle-job/pom.xml -DskipTests
 ./fr-batch-service/mvnw -B package -f fault-tolerant-harvester-job/pom.xml -DskipTests
 ./fr-batch-service/mvnw -B package -f partitioned-harvester-job/pom.xml -DskipTests
+./fr-batch-service/mvnw -B package -f fuzzy-match-wasm-job/pom.xml -DskipTests   # needs Rust, see Prerequisites
 ```
 
 > Or just run `task plugins`, which builds and loads everything via the helper script.
@@ -251,6 +257,7 @@ Expected output jars:
 | ticket-bundle-job | `ticket-bundle-job/target/ticket-bundle-job-1.0.0.jar` |
 | fault-tolerant-harvester-job | `fault-tolerant-harvester-job/target/fault-tolerant-harvester-job-1.0.0.jar` |
 | partitioned-harvester-job | `partitioned-harvester-job/target/partitioned-harvester-job-1.0.0.jar` |
+| fuzzy-match-wasm-job | `fuzzy-match-wasm-job/target/fuzzy-match-wasm-job-1.0.0.jar` |
 
 > If you skipped Option A for GitHub Packages auth, Maven will 401 here. Go back and run `./fr-batch-service/mvnw -f batch-job-api/pom.xml clean install` (or `task deps`) first.
 
@@ -270,7 +277,7 @@ Plugin loading is **dynamic upload, not classpath**. At startup, zero plugins ar
 > approve just returns `409 Already approved`, which it treats as success — so it works whether auto-approve
 > is on or off.
 
-Use the helper script (it handles all four plugins and all four steps):
+Use the helper script (it handles all five plugins and all four steps):
 
 ```bash
 bash scripts/load-plugins.sh
@@ -334,7 +341,7 @@ hurl --test --file-root . \
 
 The flow is idempotent — re-running returns `409`s and still passes. CI runs this file twice
 (fresh load + idempotency) for `ticket-pdf-job` as a contract test on every PR; see the
-`contract-test` job in `.github/workflows/maven.yml`. The coordinates table below covers all four
+`contract-test` job in `.github/workflows/maven.yml`. The coordinates table below covers all five
 plugins for manual runs.
 
 ### Plugin coordinates reference
@@ -345,6 +352,7 @@ plugins for manual runs.
 | `ticket-bundle-job` | `ticket-bundle-job/target/ticket-bundle-job-1.0.0.jar` | `com.fronzec.plugins.ticketbundle.TicketBundleJobPlugin` |
 | `fault-tolerant-harvester-job` | `fault-tolerant-harvester-job/target/fault-tolerant-harvester-job-1.0.0.jar` | `com.fronzec.plugins.harvester.FaultTolerantHarvesterJobPlugin` |
 | `partitioned-harvester-job` | `partitioned-harvester-job/target/partitioned-harvester-job-1.0.0.jar` | `com.fronzec.plugins.partitionedharvester.PartitionedHarvesterJobPlugin` |
+| `fuzzy-match-wasm-job` | `fuzzy-match-wasm-job/target/fuzzy-match-wasm-job-1.0.0.jar` | `com.fronzec.plugins.fuzzymatch.FuzzyMatchWasmJobPlugin` |
 
 > **Security note:** `POST /jobs/upload`, `PUT /jobs/definitions/{id}/approve`, `PUT /jobs/definitions/{id}/enable`, and `POST /jobs/definitions/{id}/load` all require the `ADMIN` role. Locally, use `admin:admin123`.
 
@@ -374,9 +382,9 @@ curl -s http://localhost:8080/api/batch-service/jobs/plugins | python3 -m json.t
 curl -s -u viewer:viewer123 http://localhost:8080/api/batch-service/jobs/definitions | python3 -m json.tool
 ```
 
-Expected: four uploaded entries in `/jobs/plugins`, each showing `status: ACTIVE`.
+Expected: five uploaded entries in `/jobs/plugins`, each showing `status: ACTIVE`.
 
-Open the dashboard at http://localhost:5173 — you should see all four jobs listed and triggerable.
+Open the dashboard at http://localhost:5173 — you should see all five jobs listed and triggerable.
 
 ---
 

@@ -1,0 +1,17 @@
+[package]
+name = "fuzzy_match"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Levenshtein distance for the fuzzy-match-wasm-job plugin, compiled to WebAssembly and run on the JVM with Chicory."
+
+[lib]
+# cdylib produces the .wasm module; rlib lets `cargo test` run the logic on the host.
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# A panic becomes a Wasm trap, which Chicory reports to Java as an exception.
+panic = "abort"

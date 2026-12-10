@@ -1,6 +1,6 @@
 # Spring Batch Plugin Lab
 
-A monorepo for experimenting with Spring Batch: a dynamic plugin host service, four batch job plugins, and a Svelte ops UI.
+A monorepo for experimenting with Spring Batch: a dynamic plugin host service, five batch job plugins, and a Svelte ops UI.
 
 ## Module Map
 
@@ -12,6 +12,7 @@ A monorepo for experimenting with Spring Batch: a dynamic plugin host service, f
 | `ticket-bundle-job` | Plugin: bundles generated ticket PDFs |
 | `fault-tolerant-harvester-job` | Plugin: fault-tolerant harvest pipeline with retry and dead-letter support |
 | `partitioned-harvester-job` | Plugin: partitioned (multi-threaded) harvest pipeline |
+| `fuzzy-match-wasm-job` | Plugin: flags likely duplicate records with the Levenshtein distance, computed by Rust code compiled to WebAssembly and run on the JVM with Chicory |
 | `batch-ops-ui` | Svelte + Vite ops dashboard — manages plugin lifecycle and triggers jobs via the backend REST API |
 
 ## Running Locally
