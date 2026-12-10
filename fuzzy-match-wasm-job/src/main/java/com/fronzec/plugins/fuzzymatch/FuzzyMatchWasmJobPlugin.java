@@ -7,6 +7,7 @@ import com.fronzec.plugins.fuzzymatch.batch.MatchResult;
 import com.fronzec.plugins.fuzzymatch.batch.MatchResultWriter;
 import com.fronzec.plugins.fuzzymatch.batch.MissingTextException;
 import com.fronzec.plugins.fuzzymatch.batch.TextPairRow;
+import com.fronzec.plugins.fuzzymatch.batch.ThresholdLoggingListener;
 import com.fronzec.plugins.fuzzymatch.wasm.WasmLevenshtein;
 import com.fronzec.plugins.fuzzymatch.wasm.WasmLevenshteinException;
 import java.time.Duration;
@@ -20,6 +21,7 @@ import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
 import org.springframework.batch.core.job.parameters.JobParametersValidator;
 import org.springframework.batch.core.listener.SkipListener;
+import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.infrastructure.item.database.JdbcCursorItemReader;
@@ -115,6 +117,7 @@ public class FuzzyMatchWasmJobPlugin implements BatchJobPlugin {
                 .reader(reader)
                 .processor(processor)
                 .writer(writer)
+                .listener((StepExecutionListener) new ThresholdLoggingListener())
                 .faultTolerant()
                 .skipLimit(SKIP_LIMIT)
                 .skip(MissingTextException.class)

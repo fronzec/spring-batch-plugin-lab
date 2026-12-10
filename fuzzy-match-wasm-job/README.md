@@ -18,7 +18,8 @@ This module is the experiment of
    This compiles the Rust crate to Wasm, translates it to JVM bytecode, runs the Rust and Java tests, and writes
    `target/fuzzy-match-wasm-job-1.0.0.jar`.
 3. With the local stack running (see [RUNNING_LOCALLY.md](../RUNNING_LOCALLY.md)), seed the demo data with
-   `task seed` and load the plugin with `task plugins`.
+   `task seed` and load the plugin with `task plugins`. Without Rust, `task plugins` skips this plugin with a
+   warning and loads the others.
 4. Run the job from the UI or the REST API, then check the results:
    `SELECT id, left_text, right_text, distance, similarity, likely_duplicate FROM fuzzy_match_pair;`
 
@@ -37,7 +38,9 @@ This module is the experiment of
 
 > **Host limitation:** the host's single-job run endpoints (`POST /jobs/start-single/sync` and `/async`) pass only
 > `DATE`, `ATTEMPT_NUMBER` and `DESCRIPTION` to the job, so a `THRESHOLD` sent there is ignored and the default
-> applies. The job honors the parameter when a launcher passes it, as the integration tests do.
+> applies. The job honors the parameter when a launcher passes it, as the integration tests do. Each run logs the
+> threshold it uses and where it came from, for example
+> `Likely-duplicate threshold: 0.85 (default; no THRESHOLD job parameter was passed)`.
 > [#163](https://github.com/fronzec/spring-batch-plugin-lab/issues/163) tracks passing plugin parameters through.
 
 The seed `fr-batch-service/_devenvironment/db/40_seed_fuzzy_match_pair.sql` loads 12 pairs: six likely duplicates,

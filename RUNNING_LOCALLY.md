@@ -61,6 +61,7 @@ tasks below.
 >
 > **Rust is needed only to build `fuzzy-match-wasm-job`**, whose processing is Rust compiled to WebAssembly.
 > Install it with [rustup](https://rustup.rs), then add the target: `rustup target add wasm32-unknown-unknown`.
+> Without it, `task plugins` skips that plugin with a warning and loads the other four.
 >
 > **No Maven install needed** — every build uses the bundled wrapper `./fr-batch-service/mvnw`.
 > **No `mysql` client needed** — the seed script execs into the running DB container.

@@ -20,6 +20,8 @@
 #   - If --build is passed, Maven is resolved wrapper-first (fr-batch-service/mvnw,
 #     falling back to a system mvn), and batch-job-api must be installed locally
 #     (fr-batch-service/mvnw -f batch-job-api/pom.xml clean install).
+#   - fuzzy-match-wasm-job also needs cargo and the wasm32-unknown-unknown Rust target to
+#     build. Without them, --build skips that plugin with a warning and loads the others.
 
 set -Eeuo pipefail
 
@@ -109,6 +111,22 @@ build_module() {
     fi
 }
 
+# fuzzy-match-wasm-job compiles Rust to WebAssembly while it builds. Succeeds when that
+# toolchain is present: cargo, plus the wasm32-unknown-unknown target when rustup manages Rust.
+WASM_MODULE="fuzzy-match-wasm-job"
+wasm_toolchain_ready() {
+    command -v cargo &>/dev/null || return 1
+    if command -v rustup &>/dev/null; then
+        local targets
+        targets="$(rustup target list --installed 2>/dev/null || true)"
+        [[ $'\n'"$targets"$'\n' == *$'\n'wasm32-unknown-unknown$'\n'* ]] || return 1
+    fi
+    return 0
+}
+
+# Modules that --build skipped because their toolchain is missing; the upload loop skips them too.
+NOT_BUILT=""
+
 # ─── Plugin definitions ───────────────────────────────────────────────────────
 # Format: "jobName|relative/jar/path|mainClassName"
 declare -a PLUGINS=(
@@ -131,11 +149,21 @@ if [[ "$BUILD" == "true" ]]; then
         "fuzzy-match-wasm-job"
     )
     for module in "${MODULE_DIRS[@]}"; do
+        if [[ "$module" == "$WASM_MODULE" ]] && ! wasm_toolchain_ready; then
+            printf '[WARN]   Skipping %s: it needs cargo and the wasm32-unknown-unknown Rust target.\n' "$module" >&2
+            printf '         Install Rust (https://rustup.rs), then: rustup target add wasm32-unknown-unknown\n' >&2
+            NOT_BUILT="$NOT_BUILT $module"
+            continue
+        fi
         printf '[INFO]   Building %s ...\n' "$module"
         build_module "$REPO_ROOT/$module/pom.xml"
         printf '[OK]     %s built.\n' "$module"
     done
-    printf '[INFO] All JARs built.\n\n'
+    if [[ -n "$NOT_BUILT" ]]; then
+        printf '[INFO] JARs built, except:%s\n\n' "$NOT_BUILT"
+    else
+        printf '[INFO] All JARs built.\n\n'
+    fi
 fi
 
 # ─── Backend connectivity check ───────────────────────────────────────────────
@@ -158,6 +186,7 @@ printf '[INFO] Backend is up.\n\n'
 LOADED=0
 SKIPPED=0
 FAILED=0
+NOT_BUILT_COUNT=0
 
 # ─── Process each plugin ──────────────────────────────────────────────────────
 for entry in "${PLUGINS[@]}"; do
@@ -165,6 +194,13 @@ for entry in "${PLUGINS[@]}"; do
     JAR_ABS="$REPO_ROOT/$JAR_REL"
 
     printf '─── Plugin: %s ───────────────────────────────────────\n' "$JOB_NAME"
+
+    # Not built by --build because its toolchain is missing (see the build step above).
+    if [[ " $NOT_BUILT " == *" $JOB_NAME "* ]]; then
+        printf '[WARN] Not built (Rust toolchain missing) — skipping upload.\n\n' >&2
+        NOT_BUILT_COUNT=$((NOT_BUILT_COUNT + 1))
+        continue
+    fi
 
     # Validate JAR exists
     if [[ ! -f "$JAR_ABS" ]]; then
@@ -297,6 +333,9 @@ printf '════════════════════════
 printf '  Loaded:  %d\n' "$LOADED"
 printf '  Skipped: %d (already uploaded)\n' "$SKIPPED"
 printf '  Failed:  %d\n' "$FAILED"
+if [[ $NOT_BUILT_COUNT -gt 0 ]]; then
+    printf '  Not built: %d (Rust toolchain missing)\n' "$NOT_BUILT_COUNT"
+fi
 printf '\n'
 
 if [[ $FAILED -gt 0 ]]; then
