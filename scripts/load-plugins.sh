@@ -21,7 +21,8 @@
 #     falling back to a system mvn), and batch-job-api must be installed locally
 #     (fr-batch-service/mvnw -f batch-job-api/pom.xml clean install).
 #   - fuzzy-match-wasm-job also needs cargo and the wasm32-unknown-unknown Rust target to
-#     build. Without them, --build skips that plugin with a warning and loads the others.
+#     build. Without them, the script skips that plugin with a warning and loads the others,
+#     with or without --build.
 
 set -Eeuo pipefail
 
@@ -112,16 +113,15 @@ build_module() {
 }
 
 # fuzzy-match-wasm-job compiles Rust to WebAssembly while it builds. Succeeds when that
-# toolchain is present: cargo, plus the wasm32-unknown-unknown target when rustup manages Rust.
+# toolchain is present: cargo, and a Rust standard library for wasm32-unknown-unknown in rustc's
+# sysroot. The sysroot check works whether rustup or a system package (Homebrew, distro) installed Rust.
 WASM_MODULE="fuzzy-match-wasm-job"
 wasm_toolchain_ready() {
     command -v cargo &>/dev/null || return 1
-    if command -v rustup &>/dev/null; then
-        local targets
-        targets="$(rustup target list --installed 2>/dev/null || true)"
-        [[ $'\n'"$targets"$'\n' == *$'\n'wasm32-unknown-unknown$'\n'* ]] || return 1
-    fi
-    return 0
+    command -v rustc &>/dev/null || return 1
+    local sysroot
+    sysroot="$(rustc --print sysroot 2>/dev/null)" || return 1
+    [[ -d "$sysroot/lib/rustlib/wasm32-unknown-unknown" ]]
 }
 
 # Modules that --build skipped because their toolchain is missing; the upload loop skips them too.
@@ -192,11 +192,20 @@ NOT_BUILT_COUNT=0
 for entry in "${PLUGINS[@]}"; do
     IFS='|' read -r JOB_NAME JAR_REL MAIN_CLASS <<< "$entry"
     JAR_ABS="$REPO_ROOT/$JAR_REL"
+    # The Maven module is the first directory of the JAR path, e.g. fuzzy-match-wasm-job/target/...
+    MODULE="${JAR_REL%%/*}"
 
     printf '─── Plugin: %s ───────────────────────────────────────\n' "$JOB_NAME"
 
-    # Not built by --build because its toolchain is missing (see the build step above).
-    if [[ " $NOT_BUILT " == *" $JOB_NAME "* ]]; then
+    # Not built because its toolchain is missing: skipped by --build (see the build step above), or
+    # never built on a machine without Rust when the script runs without --build.
+    NOT_BUILT_HERE=false
+    if [[ " $NOT_BUILT " == *" $MODULE "* ]]; then
+        NOT_BUILT_HERE=true
+    elif [[ "$MODULE" == "$WASM_MODULE" && ! -f "$JAR_ABS" ]] && ! wasm_toolchain_ready; then
+        NOT_BUILT_HERE=true
+    fi
+    if [[ "$NOT_BUILT_HERE" == true ]]; then
         printf '[WARN] Not built (Rust toolchain missing) — skipping upload.\n\n' >&2
         NOT_BUILT_COUNT=$((NOT_BUILT_COUNT + 1))
         continue
@@ -206,7 +215,7 @@ for entry in "${PLUGINS[@]}"; do
     if [[ ! -f "$JAR_ABS" ]]; then
         printf '[ERROR] JAR not found: %s\n' "$JAR_ABS" >&2
         printf '        Build it first: ./fr-batch-service/mvnw -B package -f %s/pom.xml -DskipTests\n' \
-            "$(dirname "$JAR_REL")" >&2
+            "$MODULE" >&2
         FAILED=$((FAILED + 1))
         continue
     fi
