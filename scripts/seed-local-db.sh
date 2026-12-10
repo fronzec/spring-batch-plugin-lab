@@ -116,6 +116,7 @@ declare -a SEED_FILES=(
     "$SEED_DIR/10_seed_event_tickets.sql"
     "$SEED_DIR/20_seed_harvest_source.sql"
     "$SEED_DIR/30_seed_usage_record.sql"
+    "$SEED_DIR/40_seed_fuzzy_match_pair.sql"
 )
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
