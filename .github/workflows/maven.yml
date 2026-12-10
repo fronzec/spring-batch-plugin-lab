@@ -64,6 +64,12 @@ jobs:
         run: mvn -B package -f fault-tolerant-harvester-job/pom.xml
       - name: Build and test partitioned-harvester-job plugin
         run: mvn -B package -f partitioned-harvester-job/pom.xml
+      # The Rust code of fuzzy-match-wasm-job compiles to WebAssembly during the Maven build.
+      # The runner image ships rustup and stable Rust; only the Wasm target is missing.
+      - name: Add the Rust wasm32-unknown-unknown target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Build and test fuzzy-match-wasm-job plugin
+        run: mvn -B package -f fuzzy-match-wasm-job/pom.xml
       # Reference template for the plugin tutorial (example-payment-job/README.md).
       # Build-only — it is intentionally NOT loaded by the platform; this step just
       # keeps the documented example compiling against batch-job-api.

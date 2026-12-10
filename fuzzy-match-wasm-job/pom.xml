@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.example</groupId>
+    <artifactId>plugins-parent</artifactId>
+    <version>1.0.0</version>
+    <relativePath>../plugins-parent/pom.xml</relativePath>
+  </parent>
+
+  <groupId>com.fronzec.plugins</groupId>
+  <artifactId>fuzzy-match-wasm-job</artifactId>
+  <version>1.0.0</version>
+  <name>fuzzy-match-wasm-job</name>
+  <description>Spring Batch plugin — fuzzy text matching (Levenshtein) implemented in Rust, compiled to WebAssembly, and run on the JVM with Chicory</description>
+
+  <properties>
+    <chicory.version>1.7.5</chicory.version>
+    <!-- Cargo builds into Maven's target directory, so `mvn clean` removes the Rust output too. -->
+    <cargo.target-dir>${project.build.directory}/cargo</cargo.target-dir>
+    <wasm.file>${cargo.target-dir}/wasm32-unknown-unknown/release/fuzzy_match.wasm</wasm.file>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.dylibso.chicory</groupId>
+        <artifactId>bom</artifactId>
+        <version>${chicory.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- Platform-provided API and Spring (not shaded) -->
+    <dependency>
+      <groupId>com.fronzec</groupId>
+      <artifactId>batch-job-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.batch</groupId>
+      <artifactId>spring-batch-core</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-tx</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-jdbc</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- Bundled (shaded): the pure-Java Wasm runtime that runs the compiled Rust module -->
+    <dependency>
+      <groupId>com.dylibso.chicory</groupId>
+      <artifactId>runtime</artifactId>
+    </dependency>
+
+    <!-- Test dependencies (not shaded) -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-simple</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- 1. Compile the Rust crate to WebAssembly. Requires cargo and the wasm32-unknown-unknown target. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>cargo-build-wasm</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>cargo</executable>
+              <arguments>
+                <argument>build</argument>
+                <argument>--release</argument>
+                <argument>--locked</argument>
+                <argument>--target</argument>
+                <argument>wasm32-unknown-unknown</argument>
+                <argument>--manifest-path</argument>
+                <argument>${project.basedir}/rust/Cargo.toml</argument>
+                <argument>--target-dir</argument>
+                <argument>${cargo.target-dir}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Run the Rust unit tests on the host along with the Java tests. -->
+          <execution>
+            <id>cargo-test</id>
+            <phase>test</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipTests}</skip>
+              <executable>cargo</executable>
+              <arguments>
+                <argument>test</argument>
+                <argument>--locked</argument>
+                <argument>--manifest-path</argument>
+                <argument>${project.basedir}/rust/Cargo.toml</argument>
+                <argument>--target-dir</argument>
+                <argument>${cargo.target-dir}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- 2. Translate the Wasm module into JVM bytecode (same phase, declared after the cargo build). -->
+      <plugin>
+        <groupId>com.dylibso.chicory</groupId>
+        <artifactId>chicory-compiler-maven-plugin</artifactId>
+        <version>${chicory.version}</version>
+        <executions>
+          <execution>
+            <id>compile-wasm</id>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+            <configuration>
+              <wasmFile>${wasm.file}</wasmFile>
+              <name>com.fronzec.plugins.fuzzymatch.wasm.FuzzyMatchModule</name>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- 3. Shade Chicory and the generated classes into the plugin JAR. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <artifactSet>
+                <excludes>
+                  <exclude>com.fronzec:batch-job-api</exclude>
+                  <exclude>org.springframework.batch:spring-batch-core</exclude>
+                  <exclude>org.springframework:spring-context</exclude>
+                  <exclude>org.springframework:spring-tx</exclude>
+                  <exclude>org.springframework:spring-jdbc</exclude>
+                  <exclude>org.slf4j:slf4j-api</exclude>
+                </excludes>
+              </artifactSet>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
