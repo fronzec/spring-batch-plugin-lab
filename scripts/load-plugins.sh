@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# load-plugins.sh — Build (optional), upload, enable, and load all four plugins.
+# load-plugins.sh — Build (optional), upload, enable, and load all five plugins.
 #
 # Usage:
 #   bash scripts/load-plugins.sh [--build] [--help]
 #
 # Flags:
-#   --build    Build all four plugin JARs before uploading (runs mvn package)
+#   --build    Build all five plugin JARs before uploading (runs mvn package)
 #
 # Environment variables (all optional — defaults shown below):
 #   BASE_URL    Backend base URL   (default: http://localhost:8080/api/batch-service)
@@ -20,6 +20,9 @@
 #   - If --build is passed, Maven is resolved wrapper-first (fr-batch-service/mvnw,
 #     falling back to a system mvn), and batch-job-api must be installed locally
 #     (fr-batch-service/mvnw -f batch-job-api/pom.xml clean install).
+#   - fuzzy-match-wasm-job also needs cargo and the wasm32-unknown-unknown Rust target to
+#     build. Without them, the script skips that plugin with a warning and loads the others,
+#     with or without --build.
 
 set -Eeuo pipefail
 
@@ -36,7 +39,7 @@ BUILD=false
 # ─── Help ─────────────────────────────────────────────────────────────────────
 usage() {
     printf 'Usage: %s [--build] [--help]\n\n' "$(basename "$0")"
-    printf 'Upload, enable, and load all four plugins into the running backend.\n\n'
+    printf 'Upload, enable, and load all five plugins into the running backend.\n\n'
     printf 'Flags:\n'
     printf '  --build    Build plugin JARs first (mvn package -DskipTests)\n\n'
     printf 'Environment variables:\n'
@@ -109,6 +112,21 @@ build_module() {
     fi
 }
 
+# fuzzy-match-wasm-job compiles Rust to WebAssembly while it builds. Succeeds when that
+# toolchain is present: cargo, and a Rust standard library for wasm32-unknown-unknown in rustc's
+# sysroot. The sysroot check works whether rustup or a system package (Homebrew, distro) installed Rust.
+WASM_MODULE="fuzzy-match-wasm-job"
+wasm_toolchain_ready() {
+    command -v cargo &>/dev/null || return 1
+    command -v rustc &>/dev/null || return 1
+    local sysroot
+    sysroot="$(rustc --print sysroot 2>/dev/null)" || return 1
+    [[ -d "$sysroot/lib/rustlib/wasm32-unknown-unknown" ]]
+}
+
+# Modules that --build skipped because their toolchain is missing; the upload loop skips them too.
+NOT_BUILT=""
+
 # ─── Plugin definitions ───────────────────────────────────────────────────────
 # Format: "jobName|relative/jar/path|mainClassName"
 declare -a PLUGINS=(
@@ -116,6 +134,7 @@ declare -a PLUGINS=(
     "ticket-bundle-job|ticket-bundle-job/target/ticket-bundle-job-1.0.0.jar|com.fronzec.plugins.ticketbundle.TicketBundleJobPlugin"
     "fault-tolerant-harvester-job|fault-tolerant-harvester-job/target/fault-tolerant-harvester-job-1.0.0.jar|com.fronzec.plugins.harvester.FaultTolerantHarvesterJobPlugin"
     "partitioned-harvester-job|partitioned-harvester-job/target/partitioned-harvester-job-1.0.0.jar|com.fronzec.plugins.partitionedharvester.PartitionedHarvesterJobPlugin"
+    "fuzzy-match-wasm-job|fuzzy-match-wasm-job/target/fuzzy-match-wasm-job-1.0.0.jar|com.fronzec.plugins.fuzzymatch.FuzzyMatchWasmJobPlugin"
 )
 
 # ─── Optional build ───────────────────────────────────────────────────────────
@@ -126,13 +145,25 @@ if [[ "$BUILD" == "true" ]]; then
         "ticket-bundle-job"
         "fault-tolerant-harvester-job"
         "partitioned-harvester-job"
+        # Needs cargo and the wasm32-unknown-unknown target (see fuzzy-match-wasm-job/README.md).
+        "fuzzy-match-wasm-job"
     )
     for module in "${MODULE_DIRS[@]}"; do
+        if [[ "$module" == "$WASM_MODULE" ]] && ! wasm_toolchain_ready; then
+            printf '[WARN]   Skipping %s: it needs cargo and the wasm32-unknown-unknown Rust target.\n' "$module" >&2
+            printf '         Install Rust (https://rustup.rs), then: rustup target add wasm32-unknown-unknown\n' >&2
+            NOT_BUILT="$NOT_BUILT $module"
+            continue
+        fi
         printf '[INFO]   Building %s ...\n' "$module"
         build_module "$REPO_ROOT/$module/pom.xml"
         printf '[OK]     %s built.\n' "$module"
     done
-    printf '[INFO] All JARs built.\n\n'
+    if [[ -n "$NOT_BUILT" ]]; then
+        printf '[INFO] JARs built, except:%s\n\n' "$NOT_BUILT"
+    else
+        printf '[INFO] All JARs built.\n\n'
+    fi
 fi
 
 # ─── Backend connectivity check ───────────────────────────────────────────────
@@ -155,19 +186,36 @@ printf '[INFO] Backend is up.\n\n'
 LOADED=0
 SKIPPED=0
 FAILED=0
+NOT_BUILT_COUNT=0
 
 # ─── Process each plugin ──────────────────────────────────────────────────────
 for entry in "${PLUGINS[@]}"; do
     IFS='|' read -r JOB_NAME JAR_REL MAIN_CLASS <<< "$entry"
     JAR_ABS="$REPO_ROOT/$JAR_REL"
+    # The Maven module is the first directory of the JAR path, e.g. fuzzy-match-wasm-job/target/...
+    MODULE="${JAR_REL%%/*}"
 
     printf '─── Plugin: %s ───────────────────────────────────────\n' "$JOB_NAME"
+
+    # Not built because its toolchain is missing: skipped by --build (see the build step above), or
+    # never built on a machine without Rust when the script runs without --build.
+    NOT_BUILT_HERE=false
+    if [[ " $NOT_BUILT " == *" $MODULE "* ]]; then
+        NOT_BUILT_HERE=true
+    elif [[ "$MODULE" == "$WASM_MODULE" && ! -f "$JAR_ABS" ]] && ! wasm_toolchain_ready; then
+        NOT_BUILT_HERE=true
+    fi
+    if [[ "$NOT_BUILT_HERE" == true ]]; then
+        printf '[WARN] Not built (Rust toolchain missing) — skipping upload.\n\n' >&2
+        NOT_BUILT_COUNT=$((NOT_BUILT_COUNT + 1))
+        continue
+    fi
 
     # Validate JAR exists
     if [[ ! -f "$JAR_ABS" ]]; then
         printf '[ERROR] JAR not found: %s\n' "$JAR_ABS" >&2
         printf '        Build it first: ./fr-batch-service/mvnw -B package -f %s/pom.xml -DskipTests\n' \
-            "$(dirname "$JAR_REL")" >&2
+            "$MODULE" >&2
         FAILED=$((FAILED + 1))
         continue
     fi
@@ -294,6 +342,9 @@ printf '════════════════════════
 printf '  Loaded:  %d\n' "$LOADED"
 printf '  Skipped: %d (already uploaded)\n' "$SKIPPED"
 printf '  Failed:  %d\n' "$FAILED"
+if [[ $NOT_BUILT_COUNT -gt 0 ]]; then
+    printf '  Not built: %d (Rust toolchain missing)\n' "$NOT_BUILT_COUNT"
+fi
 printf '\n'
 
 if [[ $FAILED -gt 0 ]]; then

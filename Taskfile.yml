@@ -56,6 +56,7 @@ tasks:
         check podman          "brew install podman   (then: podman machine init)"
         check podman-compose  "brew install podman-compose"
         check_any "jq/python3" jq python3   # load-plugins.sh parses the upload JSON with either
+        check cargo           "install Rust with rustup (https://rustup.rs), then: rustup target add wasm32-unknown-unknown (builds fuzzy-match-wasm-job)"
         if [ -x "{{.TASKFILE_DIR}}/fr-batch-service/mvnw" ]; then
            printf '  %b  %-16s %s\n' "$OK" "Maven Wrapper" "{{.TASKFILE_DIR}}/fr-batch-service/mvnw"
          else
@@ -103,7 +104,7 @@ tasks:
       - bash {{.TASKFILE_DIR}}/scripts/seed-local-db.sh
 
   plugins:
-    desc: Build, upload, approve, enable and load all four plugins
+    desc: Build, upload, approve, enable and load all five plugins
     cmds:
       - bash {{.TASKFILE_DIR}}/scripts/load-plugins.sh --build
 
